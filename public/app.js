@@ -48,6 +48,37 @@ function encodePreviewPath(filePath) {
     .join("/");
 }
 
+function getItemFromUrl() {
+  const params = new URLSearchParams(window.location.search);
+  const kind = params.get("type");
+  const filePath = params.get("path");
+
+  if ((kind !== "docs" && kind !== "html") || !filePath) {
+    return null;
+  }
+
+  return { id: `${kind}:${filePath}` };
+}
+
+function updateUrlForItem(item) {
+  const url = new URL(window.location.href);
+  url.searchParams.set("type", item.kind);
+  url.searchParams.set("path", item.path);
+  window.history.pushState({ itemId: item.id }, "", url);
+}
+
+function expandTreeForItem(item) {
+  const activeButton = document.querySelector(`[data-node-id="${CSS.escape(item.id)}"]`);
+  let current = activeButton?.parentElement;
+
+  while (current) {
+    if (current.tagName === "DETAILS") {
+      current.open = true;
+    }
+    current = current.parentElement;
+  }
+}
+
 function isCurrentPreview(requestId) {
   return requestId === previewRequestId;
 }
@@ -97,13 +128,18 @@ function loadHtml(item, requestId) {
   setPreview(frame);
 }
 
-async function openItem(item) {
+async function openItem(item, { updateUrl = true } = {}) {
   if (item.type !== "file") {
     return;
   }
 
   const requestId = ++previewRequestId;
   activeItem = item;
+  if (updateUrl) {
+    updateUrlForItem(item);
+  }
+
+  expandTreeForItem(item);
   document.querySelectorAll(".tree-item.is-active").forEach((element) => {
     element.classList.remove("is-active");
   });
@@ -120,6 +156,25 @@ async function openItem(item) {
       showError(error.message);
     }
   }
+}
+
+async function openItemFromUrl({ replaceMissing = false } = {}) {
+  const route = getItemFromUrl();
+  if (!route) {
+    return false;
+  }
+
+  const item = findNodeById(currentTree, route.id);
+  if (!item || item.type !== "file") {
+    if (replaceMissing) {
+      activeItem = null;
+      showEmptyState("链接中的文件不存在", "请刷新目录或选择左侧目录中的其他文档。");
+    }
+    return false;
+  }
+
+  await openItem(item, { updateUrl: false });
+  return true;
 }
 
 function createTreeNode(node) {
@@ -197,6 +252,13 @@ async function loadTree({ reloadPreview = false } = {}) {
     treeElement.replaceChildren(...currentTree.map(createTreeNode));
     refreshStatus.textContent = `已刷新 ${new Date(data.refreshedAt).toLocaleTimeString()}`;
 
+    if (reloadPreview) {
+      const openedFromUrl = await openItemFromUrl({ replaceMissing: true });
+      if (openedFromUrl) {
+        return;
+      }
+    }
+
     if (activeItem && reloadPreview) {
       const freshItem = findNodeById(currentTree, activeItem.id);
       if (freshItem) {
@@ -258,7 +320,10 @@ function bindResizer() {
 }
 
 refreshButton.addEventListener("click", () => loadTree({ reloadPreview: true }));
+window.addEventListener("popstate", () => {
+  openItemFromUrl({ replaceMissing: true });
+});
 
 restoreSidebarWidth();
 bindResizer();
-loadTree();
+loadTree().then(() => openItemFromUrl());
