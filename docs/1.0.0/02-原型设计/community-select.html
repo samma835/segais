@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
+  <title>选择小区</title>
+  <link rel="stylesheet" href="css/common.css" />
+  <link rel="stylesheet" href="css/rental-theme.css" />
+  <script src="https://cdn.jsdelivr.net/npm/iconify-icon@2/dist/iconify-icon.min.js"></script>
+</head>
+<body data-demo-nav="community-select">
+  <div class="app-layout">
+    <main class="demo-main">
+      <div class="phone-shell">
+        <div class="page no-tab">
+          <div class="nav-bar fresh">
+            <span class="nav-title">选择服务小区</span>
+          </div>
+
+          <div class="section">
+            <p style="font-size:13px;color:var(--sub);margin-bottom:12px">一期展示全部已开通小区，请点选您所在的小区。</p>
+            <div class="section-title">全部小区</div>
+            <div class="card" id="community-list"></div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+  <script src="js/icons.js"></script>
+  <script src="js/mock-data.js?v=20260622"></script>
+  <script src="js/storage.js?v=20260622"></script>
+  <script src="js/demo-nav.js?v=20260622"></script>
+  <script src="js/demo-init.js"></script>
+  <script>
+    const lastCommunityId = Store.getCommunityId();
+    const list = getEnabledCommunities();
+
+    function renderTags(c) {
+      if (c.id === lastCommunityId) {
+        return '<span class="community-last-tag">上次选择</span>';
+      }
+      return '';
+    }
+
+    const container = document.getElementById('community-list');
+    if (!list.length) {
+      container.innerHTML =
+        '<div class="empty-state" style="padding:20px">暂无已开通小区，请联系运营 ' + MOCK.operatorPhone + '</div>';
+    } else {
+      container.innerHTML = list
+        .map(function (c) {
+          return (
+            '<div class="community-row clickable" data-id="' +
+            c.id +
+            '" style="cursor:pointer">' +
+            '<div class="community-dot">' +
+            antIcon('home-outlined', 20) +
+            '</div>' +
+            '<div style="flex:1;min-width:0">' +
+            '<div style="font-weight:600;display:flex;align-items:center;gap:6px;flex-wrap:wrap">' +
+            '<span>' +
+            c.name +
+            '</span>' +
+            renderTags(c) +
+            '</div>' +
+            '<div style="font-size:12px;color:var(--sub);margin-top:2px">' +
+            c.address +
+            '</div>' +
+            '</div>' +
+            '<div style="text-align:right;font-size:12px;color:var(--sub);flex-shrink:0;margin-left:8px">' +
+            '<div style="color:var(--mint);margin-top:2px">' +
+            countRentableVehicles(c.id) +
+            ' 辆可租</div>' +
+            '<div style="margin-top:4px">¥' +
+            (c.perUsePrice / 100).toFixed(2) +
+            '/次</div>' +
+            '</div></div>'
+          );
+        })
+        .join('');
+      container.querySelectorAll('[data-id]').forEach(function (el) {
+        el.addEventListener('click', function () {
+          Store.setCommunityId(el.dataset.id);
+          window.location.href = 'home.html';
+        });
+      });
+    }
+  </script>
+</body>
+</html>
