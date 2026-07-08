@@ -11,22 +11,24 @@
     <main class="shell">
       <aside class="sidebar" id="sidebar">
         <header class="sidebar-header">
-          <div>
+          <div class="sidebar-title-row">
             <h1>Docs Base</h1>
-            <p id="refreshStatus">未刷新</p>
-          </div>
-          <div class="toolbar">
             <form action="/logout" method="post">
               <button class="icon-button" type="submit" aria-label="退出登录" title="退出登录">
                 <span aria-hidden="true">⎋</span>
               </button>
             </form>
+          </div>
+          <p class="sidebar-status" id="refreshStatus" aria-live="polite"></p>
+          <div class="toolbar">
             <button class="icon-button git-update-button" id="gitUpdate" type="button" aria-label="拉取更新" title="拉取更新" hidden>
               <span aria-hidden="true">⇣</span>
             </button>
             <button class="icon-button" id="refreshTree" type="button" aria-label="刷新目录" title="刷新目录">
               <span aria-hidden="true">↻</span>
             </button>
+          </div>
+          <div class="collapse-row">
             <button class="icon-button" id="collapseSidebar" type="button" aria-label="收起目录" title="收起目录">
               <span aria-hidden="true">‹</span>
             </button>
@@ -41,7 +43,7 @@
       <section class="preview" id="preview">
         <div class="empty-state">
           <h2>选择左侧文档开始预览</h2>
-          <p>支持 docs 下的 Markdown 和 html 下的静态 HTML。</p>
+          <p>支持 docs 下的 Markdown 文档。</p>
         </div>
       </section>
     </main>

@@ -12,7 +12,6 @@ const sessionMaxAgeMs = 7 * 24 * 60 * 60 * 1000;
 
 const rootDir = __dirname;
 const docsRoot = path.join(rootDir, "docs");
-const htmlRoot = path.join(rootDir, "html");
 const publicRoot = path.join(rootDir, "public");
 const mermaidRoot = path.join(rootDir, "node_modules", "mermaid", "dist");
 const authConfigPath = process.env.DOCS_AUTH_CONFIG || path.join(rootDir, "config", "auth.local.json");
@@ -97,10 +96,7 @@ function toPosixPath(filePath) {
 
 function isSupportedFile(kind, filename) {
   const ext = path.extname(filename).toLowerCase();
-  if (kind === "docs") {
-    return ext === ".md" || ext === ".markdown";
-  }
-  return ext === ".html" || ext === ".htm";
+  return kind === "docs" && (ext === ".md" || ext === ".markdown");
 }
 
 async function scanDirectory(baseDir, kind, relativePath = "") {
@@ -151,7 +147,6 @@ async function scanDirectory(baseDir, kind, relativePath = "") {
 
 async function ensureContentDirs() {
   await fsp.mkdir(docsRoot, { recursive: true });
-  await fsp.mkdir(htmlRoot, { recursive: true });
 }
 
 function asyncHandler(handler) {
@@ -540,16 +535,6 @@ app.post("/logout", (req, res) => {
 
 app.use(requireAuth);
 
-app.use(
-  "/preview/html",
-  express.static(htmlRoot, {
-    dotfiles: "deny",
-    etag: false,
-    index: false,
-    maxAge: 0,
-  })
-);
-
 app.get("/api/me", (req, res) => {
   res.json({ username: req.user.username, sessionExpiresInDays: 7 });
 });
@@ -577,18 +562,14 @@ app.post(
 app.get(
   "/api/tree",
   asyncHandler(async (req, res) => {
-    const [docsTree, htmlTree] = await Promise.all([
-      scanDirectory(docsRoot, "docs"),
-      scanDirectory(htmlRoot, "html"),
-    ]);
+    const docsTree = await scanDirectory(docsRoot, "docs");
 
     res.json({
-      roots: [docsTree, htmlTree],
+      roots: docsTree.children,
       refreshedAt: new Date().toISOString(),
     });
     logInfo("tree_loaded", {
       docsChildren: docsTree.children.length,
-      htmlChildren: htmlTree.children.length,
     });
   })
 );

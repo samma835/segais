@@ -27,7 +27,7 @@ function setPreview(content) {
   previewElement.replaceChildren(content);
 }
 
-function showEmptyState(message = "选择左侧文档开始预览", detail = "支持 docs 下的 Markdown 和 html 下的静态 HTML。") {
+function showEmptyState(message = "选择左侧文档开始预览", detail = "支持 docs 下的 Markdown 文档。") {
   const container = document.createElement("div");
   container.className = "empty-state";
 
@@ -45,19 +45,12 @@ function showError(message) {
   showEmptyState("预览失败", message);
 }
 
-function encodePreviewPath(filePath) {
-  return filePath
-    .split("/")
-    .map((part) => encodeURIComponent(part))
-    .join("/");
-}
-
 function getItemFromUrl() {
   const params = new URLSearchParams(window.location.search);
   const kind = params.get("type");
   const filePath = params.get("path");
 
-  if ((kind !== "docs" && kind !== "html") || !filePath) {
+  if (kind !== "docs" || !filePath) {
     return null;
   }
 
@@ -119,19 +112,6 @@ async function loadMarkdown(item, requestId) {
   }
 }
 
-function loadHtml(item, requestId) {
-  if (!isCurrentPreview(requestId)) {
-    return;
-  }
-
-  const frame = document.createElement("iframe");
-  frame.className = "html-preview";
-  frame.title = item.name;
-  frame.sandbox = "allow-forms allow-modals allow-popups allow-same-origin allow-scripts";
-  frame.src = `/preview/html/${encodePreviewPath(item.path)}`;
-  setPreview(frame);
-}
-
 async function openItem(item, { updateUrl = true } = {}) {
   if (item.type !== "file") {
     return;
@@ -150,11 +130,7 @@ async function openItem(item, { updateUrl = true } = {}) {
   document.querySelector(`[data-node-id="${CSS.escape(item.id)}"]`)?.classList.add("is-active");
 
   try {
-    if (item.kind === "docs") {
-      await loadMarkdown(item, requestId);
-    } else {
-      loadHtml(item, requestId);
-    }
+    await loadMarkdown(item, requestId);
   } catch (error) {
     if (isCurrentPreview(requestId)) {
       console.error("Preview failed:", error);
@@ -243,7 +219,9 @@ function findNodeById(nodes, id) {
 
 async function loadTree({ reloadPreview = false } = {}) {
   refreshButton.disabled = true;
-  refreshStatus.textContent = "刷新中...";
+  if (reloadPreview) {
+    refreshStatus.textContent = "刷新中...";
+  }
 
   try {
     const response = await fetch("/api/tree", { headers: { Accept: "application/json" } });
@@ -254,8 +232,17 @@ async function loadTree({ reloadPreview = false } = {}) {
 
     const data = await response.json();
     currentTree = data.roots;
-    treeElement.replaceChildren(...currentTree.map(createTreeNode));
-    refreshStatus.textContent = `已刷新 ${new Date(data.refreshedAt).toLocaleTimeString()}`;
+    if (currentTree.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "tree-empty";
+      empty.textContent = "暂无文件";
+      treeElement.replaceChildren(empty);
+    } else {
+      treeElement.replaceChildren(...currentTree.map(createTreeNode));
+    }
+    if (reloadPreview) {
+      refreshStatus.textContent = "";
+    }
 
     if (reloadPreview) {
       const openedFromUrl = await openItemFromUrl({ replaceMissing: true });
