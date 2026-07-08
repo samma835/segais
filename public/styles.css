@@ -26,10 +26,26 @@ button {
 
 .shell {
   --sidebar-width: 20vw;
+  position: relative;
   display: grid;
   grid-template-columns: minmax(220px, var(--sidebar-width)) 6px minmax(0, 1fr);
   width: 100vw;
   height: 100vh;
+}
+
+.shell.is-sidebar-collapsed {
+  grid-template-columns: 0 0 minmax(0, 1fr);
+}
+
+.shell.is-sidebar-collapsed .sidebar,
+.shell.is-sidebar-collapsed .resizer {
+  border: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+
+.shell.is-sidebar-collapsed .sidebar {
+  min-width: 0;
 }
 
 .sidebar {
@@ -188,6 +204,32 @@ button {
 .resizer:hover,
 .is-resizing .resizer {
   background: #0969da;
+}
+
+.sidebar-restore {
+  position: absolute;
+  z-index: 4;
+  top: 14px;
+  left: 12px;
+  width: 34px;
+  height: 34px;
+  border: 1px solid #d0d7de;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #24292f;
+  cursor: pointer;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 8px 20px rgba(31, 35, 40, 0.1);
+}
+
+.sidebar-restore:hover {
+  background: #f6f8fa;
+}
+
+.shell.is-sidebar-collapsed .sidebar-restore {
+  display: inline-flex;
 }
 
 .preview {

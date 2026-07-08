@@ -4,6 +4,8 @@ const treeElement = document.querySelector("#tree");
 const previewElement = document.querySelector("#preview");
 const refreshButton = document.querySelector("#refreshTree");
 const gitUpdateButton = document.querySelector("#gitUpdate");
+const collapseSidebarButton = document.querySelector("#collapseSidebar");
+const restoreSidebarButton = document.querySelector("#restoreSidebar");
 const refreshStatus = document.querySelector("#refreshStatus");
 const shell = document.querySelector(".shell");
 const resizer = document.querySelector("#resizer");
@@ -155,6 +157,7 @@ async function openItem(item, { updateUrl = true } = {}) {
     }
   } catch (error) {
     if (isCurrentPreview(requestId)) {
+      console.error("Preview failed:", error);
       showError(error.message);
     }
   }
@@ -271,6 +274,7 @@ async function loadTree({ reloadPreview = false } = {}) {
       }
     }
   } catch (error) {
+    console.error("Tree load failed:", error);
     refreshStatus.textContent = "刷新失败";
     showError(error.message);
   } finally {
@@ -294,6 +298,7 @@ async function checkGitStatus() {
     const response = await fetch("/api/git/status", { headers: { Accept: "application/json" } });
 
     if (!response.ok) {
+      console.warn("Git status check failed:", response.status);
       setGitUpdateVisible(false);
       return;
     }
@@ -318,6 +323,7 @@ async function checkGitStatus() {
       ? `拉取 ${status.branch} 更新：${status.local} → ${status.remoteHead}`
       : "没有可拉取更新";
   } catch (error) {
+    console.error("Git status check failed:", error);
     setGitUpdateVisible(false);
   } finally {
     gitStatusChecking = false;
@@ -347,6 +353,7 @@ async function pullGitUpdates() {
     await loadTree({ reloadPreview: true });
     await checkGitStatus();
   } catch (error) {
+    console.error("Git pull failed:", error);
     refreshStatus.textContent = "拉取更新失败";
     showError(error.message);
     gitUpdateButton.disabled = false;
@@ -365,6 +372,17 @@ function restoreSidebarWidth() {
   if (storedWidth > 0) {
     setSidebarWidth(storedWidth);
   }
+}
+
+function setSidebarCollapsed(collapsed) {
+  shell.classList.toggle("is-sidebar-collapsed", collapsed);
+  localStorage.setItem("docsBaseSidebarCollapsed", collapsed ? "1" : "0");
+  collapseSidebarButton.setAttribute("aria-expanded", String(!collapsed));
+  restoreSidebarButton.setAttribute("aria-expanded", String(!collapsed));
+}
+
+function restoreSidebarCollapsed() {
+  setSidebarCollapsed(localStorage.getItem("docsBaseSidebarCollapsed") === "1");
 }
 
 function bindResizer() {
@@ -398,11 +416,14 @@ function bindResizer() {
 
 refreshButton.addEventListener("click", () => loadTree({ reloadPreview: true }));
 gitUpdateButton.addEventListener("click", pullGitUpdates);
+collapseSidebarButton.addEventListener("click", () => setSidebarCollapsed(true));
+restoreSidebarButton.addEventListener("click", () => setSidebarCollapsed(false));
 window.addEventListener("popstate", () => {
   openItemFromUrl({ replaceMissing: true });
 });
 
 restoreSidebarWidth();
+restoreSidebarCollapsed();
 bindResizer();
 loadTree()
   .then(() => openItemFromUrl())

@@ -18,6 +18,40 @@ const mermaidRoot = path.join(rootDir, "node_modules", "mermaid", "dist");
 const authConfigPath = process.env.DOCS_AUTH_CONFIG || path.join(rootDir, "config", "auth.local.json");
 let gitBusy = false;
 
+function writeLog(level, message, meta = {}) {
+  const entry = {
+    time: new Date().toISOString(),
+    level,
+    message,
+    ...meta,
+  };
+  const line = JSON.stringify(entry);
+
+  if (level === "error") {
+    console.error(line);
+    return;
+  }
+
+  if (level === "warn") {
+    console.warn(line);
+    return;
+  }
+
+  console.log(line);
+}
+
+function logInfo(message, meta) {
+  writeLog("info", message, meta);
+}
+
+function logWarn(message, meta) {
+  writeLog("warn", message, meta);
+}
+
+function logError(message, meta) {
+  writeLog("error", message, meta);
+}
+
 const md = new MarkdownIt({
   html: false,
   linkify: true,
@@ -90,9 +124,7 @@ async function scanDirectory(baseDir, kind, relativePath = "") {
 
     if (entry.isDirectory()) {
       const nested = await scanDirectory(baseDir, kind, childRelativePath);
-      if (nested.children.length > 0) {
-        children.push(nested);
-      }
+      children.push(nested);
       continue;
     }
 
@@ -128,8 +160,35 @@ function asyncHandler(handler) {
   };
 }
 
+function requestLogger(req, res, next) {
+  if (req.path.startsWith("/assets/") || req.path.startsWith("/vendor/")) {
+    next();
+    return;
+  }
+
+  const startedAt = process.hrtime.bigint();
+
+  res.on("finish", () => {
+    const durationMs = Number(process.hrtime.bigint() - startedAt) / 1e6;
+    const level = res.statusCode >= 500 ? "error" : res.statusCode >= 400 ? "warn" : "info";
+
+    writeLog(level, "http_request", {
+      method: req.method,
+      path: req.originalUrl,
+      status: res.statusCode,
+      durationMs: Math.round(durationMs),
+      user: req.user?.username || null,
+      ip: req.ip,
+    });
+  });
+
+  next();
+}
+
 function runGit(args, cwd) {
   return new Promise((resolve, reject) => {
+    logInfo("git_command_start", { args, cwd });
+
     const child = spawn("git", args, { cwd });
     let stdout = "";
     let stderr = "";
@@ -142,15 +201,27 @@ function runGit(args, cwd) {
       stderr += data.toString();
     });
 
-    child.on("error", reject);
+    child.on("error", (error) => {
+      logError("git_command_spawn_failed", { args, cwd, error: error.message });
+      reject(error);
+    });
+
     child.on("close", (code) => {
       if (code === 0) {
+        logInfo("git_command_success", { args, cwd });
         resolve({ stdout: stdout.trim(), stderr: stderr.trim() });
         return;
       }
 
       const error = new Error(stderr.trim() || stdout.trim() || `git ${args.join(" ")} failed`);
       error.status = 500;
+      logError("git_command_failed", {
+        args,
+        cwd,
+        code,
+        stderr: stderr.trim(),
+        stdout: stdout.trim(),
+      });
       reject(error);
     });
   });
@@ -195,19 +266,31 @@ async function getGitStatus() {
   const git = getGitConfig();
 
   if (!git.enabled) {
+    logInfo("git_status_disabled");
     return { enabled: false };
   }
 
+  logInfo("git_status_check_start", { repoPath: git.repoPath, remote: git.remote, branch: git.branch });
   await runGit(["fetch", git.remote, git.branch], git.repoPath);
   const local = await runGit(["rev-parse", "HEAD"], git.repoPath);
   const remote = await runGit(["rev-parse", `${git.remote}/${git.branch}`], git.repoPath);
+  const hasUpdates = local.stdout !== remote.stdout;
+
+  logInfo("git_status_check_success", {
+    repoPath: git.repoPath,
+    remote: git.remote,
+    branch: git.branch,
+    hasUpdates,
+    local: shortCommit(local.stdout),
+    remoteHead: shortCommit(remote.stdout),
+  });
 
   return {
     enabled: true,
     busy: false,
     remote: git.remote,
     branch: git.branch,
-    hasUpdates: local.stdout !== remote.stdout,
+    hasUpdates,
     local: shortCommit(local.stdout),
     remoteHead: shortCommit(remote.stdout),
   };
@@ -219,11 +302,19 @@ async function pullGitUpdates() {
   if (!git.enabled) {
     const error = new Error("Git sync is disabled.");
     error.status = 400;
+    logWarn("git_pull_disabled");
     throw error;
   }
 
+  logInfo("git_pull_start", { repoPath: git.repoPath, remote: git.remote, branch: git.branch });
   await runGit(["pull", "--ff-only", git.remote, git.branch], git.repoPath);
   const head = await runGit(["rev-parse", "HEAD"], git.repoPath);
+  logInfo("git_pull_success", {
+    repoPath: git.repoPath,
+    remote: git.remote,
+    branch: git.branch,
+    head: shortCommit(head.stdout),
+  });
 
   return {
     updated: true,
@@ -378,6 +469,7 @@ function requireAuth(req, res, next) {
   try {
     config = readAuthConfig();
   } catch (error) {
+    logWarn("auth_config_error", { path: authConfigPath, error: error.message });
     if (req.path.startsWith("/api/")) {
       res.status(error.status || 500).json({ error: error.message });
       return;
@@ -391,6 +483,7 @@ function requireAuth(req, res, next) {
   const session = verifySessionCookie(cookies.docs_base_session, config.sessionSecret);
 
   if (!session) {
+    logWarn("auth_session_missing_or_expired", { method: req.method, path: req.originalUrl });
     if (req.path.startsWith("/api/")) {
       res.status(401).json({ error: "Login required." });
       return;
@@ -405,6 +498,7 @@ function requireAuth(req, res, next) {
 }
 
 app.use(express.urlencoded({ extended: false }));
+app.use(requestLogger);
 app.use("/assets", express.static(publicRoot, { index: false }));
 app.use("/vendor/mermaid", express.static(mermaidRoot, { index: false }));
 
@@ -418,6 +512,7 @@ app.post("/login", (req, res) => {
   try {
     config = readAuthConfig();
   } catch (error) {
+    logWarn("login_config_error", { error: error.message });
     redirectToLogin(res, "config");
     return;
   }
@@ -427,15 +522,18 @@ app.post("/login", (req, res) => {
   const user = config.users.find((item) => item.username === username);
 
   if (!user || !verifyPassword(user, password)) {
+    logWarn("login_failed", { username });
     redirectToLogin(res, "invalid");
     return;
   }
 
+  logInfo("login_success", { username });
   setSessionCookie(res, createSessionCookie(username, config.sessionSecret));
   res.redirect("/");
 });
 
 app.post("/logout", (req, res) => {
+  logInfo("logout");
   clearSessionCookie(res);
   res.redirect("/login");
 });
@@ -460,6 +558,7 @@ app.get(
   "/api/git/status",
   asyncHandler(async (req, res) => {
     if (gitBusy) {
+      logInfo("git_status_busy");
       res.json({ enabled: true, busy: true, hasUpdates: false });
       return;
     }
@@ -487,6 +586,10 @@ app.get(
       roots: [docsTree, htmlTree],
       refreshedAt: new Date().toISOString(),
     });
+    logInfo("tree_loaded", {
+      docsChildren: docsTree.children.length,
+      htmlChildren: htmlTree.children.length,
+    });
   })
 );
 
@@ -501,9 +604,22 @@ app.get(
     }
 
     const filePath = ensureInside(docsRoot, relativePath);
-    const stat = await fsp.stat(filePath);
+    let stat;
+
+    try {
+      stat = await fsp.stat(filePath);
+    } catch (error) {
+      if (error.code === "ENOENT") {
+        logWarn("markdown_preview_missing", { path: relativePath });
+        res.status(404).json({ error: "Markdown file not found." });
+        return;
+      }
+
+      throw error;
+    }
 
     if (!stat.isFile()) {
+      logWarn("markdown_preview_not_file", { path: relativePath });
       res.status(404).json({ error: "Markdown file not found." });
       return;
     }
@@ -515,6 +631,7 @@ app.get(
       title: path.basename(relativePath),
       html: md.render(source),
     });
+    logInfo("markdown_preview_loaded", { path: relativePath });
   })
 );
 
@@ -533,6 +650,12 @@ app.use((error, req, res, next) => {
   }
 
   const status = error.status || error.statusCode || 500;
+  logError("request_failed", {
+    method: req.method,
+    path: req.originalUrl,
+    status,
+    error: error.message,
+  });
   res.status(status).json({
     error: status === 500 ? "Internal server error." : error.message,
   });
