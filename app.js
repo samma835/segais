@@ -95,8 +95,17 @@ function toPosixPath(filePath) {
 }
 
 function isSupportedFile(kind, filename) {
+  return kind === "docs" && (isMarkdownFile(filename) || isHtmlFile(filename));
+}
+
+function isMarkdownFile(filename) {
   const ext = path.extname(filename).toLowerCase();
-  return kind === "docs" && (ext === ".md" || ext === ".markdown");
+  return ext === ".md" || ext === ".markdown";
+}
+
+function isHtmlFile(filename) {
+  const ext = path.extname(filename).toLowerCase();
+  return ext === ".html" || ext === ".htm";
 }
 
 async function scanDirectory(baseDir, kind, relativePath = "") {
@@ -130,6 +139,7 @@ async function scanDirectory(baseDir, kind, relativePath = "") {
         name: entry.name,
         type: "file",
         kind,
+        format: isHtmlFile(entry.name) ? "html" : "markdown",
         path: childRelativePath,
       });
     }
@@ -535,6 +545,16 @@ app.post("/logout", (req, res) => {
 
 app.use(requireAuth);
 
+app.use(
+  "/preview/docs",
+  express.static(docsRoot, {
+    dotfiles: "deny",
+    etag: false,
+    index: false,
+    maxAge: 0,
+  })
+);
+
 app.get("/api/me", (req, res) => {
   res.json({ username: req.user.username, sessionExpiresInDays: 7 });
 });
@@ -566,7 +586,7 @@ app.get(
   asyncHandler(async (req, res) => {
     const relativePath = String(req.query.path || "");
 
-    if (!isSupportedFile("docs", relativePath)) {
+    if (!isMarkdownFile(relativePath)) {
       res.status(400).json({ error: "Only Markdown files under docs can be previewed." });
       return;
     }

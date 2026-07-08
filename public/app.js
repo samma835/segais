@@ -43,6 +43,13 @@ function showError(message) {
   showEmptyState("预览失败", message);
 }
 
+function encodePreviewPath(filePath) {
+  return filePath
+    .split("/")
+    .map((part) => encodeURIComponent(part))
+    .join("/");
+}
+
 function getItemFromUrl() {
   const params = new URLSearchParams(window.location.search);
   const kind = params.get("type");
@@ -110,6 +117,19 @@ async function loadMarkdown(item, requestId) {
   }
 }
 
+function loadHtml(item, requestId) {
+  if (!isCurrentPreview(requestId)) {
+    return;
+  }
+
+  const frame = document.createElement("iframe");
+  frame.className = "html-preview";
+  frame.title = item.name;
+  frame.sandbox = "allow-forms allow-modals allow-popups allow-same-origin allow-scripts";
+  frame.src = `/preview/docs/${encodePreviewPath(item.path)}`;
+  setPreview(frame);
+}
+
 async function openItem(item, { updateUrl = true } = {}) {
   if (item.type !== "file") {
     return;
@@ -128,7 +148,11 @@ async function openItem(item, { updateUrl = true } = {}) {
   document.querySelector(`[data-node-id="${CSS.escape(item.id)}"]`)?.classList.add("is-active");
 
   try {
-    await loadMarkdown(item, requestId);
+    if (item.format === "html") {
+      loadHtml(item, requestId);
+    } else {
+      await loadMarkdown(item, requestId);
+    }
   } catch (error) {
     if (isCurrentPreview(requestId)) {
       console.error("Preview failed:", error);
