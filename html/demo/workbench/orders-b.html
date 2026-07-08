@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
+  <title>无人车工作台 · 订单</title>
+  <link rel="stylesheet" href="../css/common.css" />
+  <link rel="stylesheet" href="../css/workbench.css" />
+  <script src="https://cdn.jsdelivr.net/npm/iconify-icon@2/dist/iconify-icon.min.js"></script>
+</head>
+<body data-demo-nav="wb-orders">
+  <div class="app-layout">
+    <main class="demo-main">
+      <div class="phone-shell">
+        <div class="page page-wb">
+          <div class="section" style="padding-top:12px">
+            <div style="font-size:13px;color:var(--sub);margin-bottom:10px;padding:0 4px">
+              B 端订单 Tab · 仅展示<strong>已送达</strong>包裹运单（与 C 端租赁单隔离）
+            </div>
+            <div class="card-list">
+              <div class="card" id="b-orders"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+  <script src="../js/icons.js"></script>
+  <script src="../js/mock-data.js"></script>
+  <script src="../js/storage.js"></script>
+  <script src="../js/demo-nav.js"></script>
+  <script src="../js/demo-init.js"></script>
+  <script src="../js/workbench-tab.js"></script>
+  <script>
+    renderWorkbenchTop('城南雅苑兔喜站', 'B 端订单');
+    renderWorkbenchTab('wb-orders');
+    document.getElementById('b-orders').innerHTML = MOCK.bDeliveredOrders.map(o => `
+      <div style="padding:12px 0;border-bottom:1px solid var(--line)">
+        <div style="font-weight:600;margin-bottom:4px">${o.address}</div>
+        <div style="font-size:12px;color:var(--sub)">格口 ${o.slot} · 单号 ${o.waybill}</div>
+        <div style="font-size:12px;color:var(--sub);margin-top:4px">送达 ${o.deliveredAt}</div>
+      </div>`).join('');
+  </script>
+</body>
+</html>

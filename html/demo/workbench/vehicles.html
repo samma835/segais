@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
+  <title>无人车</title>
+  <link rel="stylesheet" href="../css/common.css" />
+  <link rel="stylesheet" href="../css/workbench.css?v=20260619" />
+  <script src="https://cdn.jsdelivr.net/npm/iconify-icon@2/dist/iconify-icon.min.js"></script>
+</head>
+<body data-demo-nav="wb-vehicles">
+  <div class="app-layout">
+    <main class="demo-main">
+      <div class="phone-shell">
+        <div class="page page-wb no-tab">
+          <div class="wb-nav-bar">
+            <a class="wb-nav-back" href="mine-b.html" id="nav-back"></a>
+            <span class="wb-nav-title">无人车</span>
+          </div>
+
+          <div class="wb-vehicle-page" id="vehicle-groups"></div>
+
+          <div class="wb-bind-bar">
+            <button type="button" class="wb-bind-btn" id="btn-bind">绑定新的无人车</button>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+  <script src="../js/icons.js"></script>
+  <script src="../js/mock-data.js?v=20260618"></script>
+  <script src="../js/storage.js?v=20260618"></script>
+  <script src="../js/demo-nav.js?v=20260618"></script>
+  <script src="../js/mobile-sheet.js?v=20260618"></script>
+  <script src="../js/demo-init.js"></script>
+  <script>
+    document.getElementById('nav-back').innerHTML = antIcon('left-outlined', 20);
+
+    function showWbToast(msg) {
+      const t = document.createElement('div');
+      t.className = 'wb-toast';
+      t.textContent = msg;
+      document.body.appendChild(t);
+      setTimeout(function () { t.remove(); }, 2200);
+    }
+
+    function canSwitchMode(v) {
+      return checkModeSwitch(v, v.operationMode === 'rental' ? 'express' : 'rental');
+    }
+
+    function applyModeSwitch(vehicleId, target) {
+      const patch = {
+        operationMode: target,
+        rentable: target === 'rental',
+        unrentableReason: target === 'rental' ? '' : '快递配送模式',
+        rentalOccupied: false,
+      };
+      Store.setVehicleState(vehicleId, patch);
+      showWbToast('已切换为「' + modeLabel(target) + '」模式');
+      renderGroups();
+    }
+
+    function renderGroups() {
+      const groups = Store.getStationVehicleGroups();
+      document.getElementById('vehicle-groups').innerHTML = groups.map(function (g) {
+        return (
+          '<div class="wb-group-card">' +
+          '<div class="wb-group-head">' +
+          '<span>' + g.communityName + '</span>' +
+          '<span class="wb-group-count">' + g.vehicles.length + '台</span>' +
+          '</div>' +
+          g.vehicles.map(function (v) {
+            const check = canSwitchMode(v);
+            const statusLabel = getVehicleDisplayStatus(v);
+            const dot = vehicleStatusDot(v);
+            const modeHint = check.allowed
+              ? '满足切换条件，点击切换后将二次确认'
+              : check.reasons.join('；');
+            const segDisabled = !MOCK.stationUser.isLeader || !check.allowed;
+            const segClass = check.allowed ? 'wb-mode-seg is-switchable' : 'wb-mode-seg is-locked';
+            const hintClass = check.allowed ? 'wb-mode-hint wb-mode-hint-ok' : 'wb-mode-hint wb-mode-hint-warn';
+            const expressBtnClass =
+              v.operationMode === 'express'
+                ? 'active'
+                : check.allowed && !segDisabled
+                  ? 'is-target'
+                  : '';
+            const rentalBtnClass =
+              v.operationMode === 'rental'
+                ? 'active'
+                : check.allowed && !segDisabled
+                  ? 'is-target'
+                  : '';
+            return (
+              '<div class="wb-vehicle-item" data-id="' + v.id + '">' +
+              '<div class="wb-vehicle-item-head">' +
+              '<div><div class="wb-vehicle-item-name">' + (v.label || v.name) + '</div>' +
+              '<div class="wb-vehicle-item-sn">SN号: ' + v.sn + ' · ' + modeLabel(v.operationMode) + '</div></div>' +
+              '<div class="wb-vehicle-status">' +
+              '<span class="wb-status-dot" style="background:' + dot + '"></span>' +
+              statusLabel +
+              '</div></div>' +
+              '<div class="wb-mode-row">' +
+              '<div class="wb-mode-label">运营模式 · ' +
+              (MOCK.stationUser.isLeader ? '负责人可切换' : '仅负责人可操作') +
+              '</div>' +
+              '<div class="' + segClass + '">' +
+              '<button type="button" class="' + expressBtnClass + '" data-mode="express" data-id="' + v.id + '"' +
+              (v.operationMode === 'express' || segDisabled ? ' disabled' : '') +
+              '>快递配送</button>' +
+              '<button type="button" class="' + rentalBtnClass + '" data-mode="rental" data-id="' + v.id + '"' +
+              (v.operationMode === 'rental' || segDisabled ? ' disabled' : '') +
+              '>用户租赁</button>' +
+              '</div>' +
+              '<div class="' + hintClass + '">' + modeHint + '</div>' +
+              '</div></div>'
+            );
+          }).join('') +
+          '</div>'
+        );
+      }).join('');
+
+      document.querySelectorAll('.wb-mode-seg button').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          if (btn.disabled || btn.classList.contains('active')) return;
+          const id = btn.dataset.id;
+          const target = btn.dataset.mode;
+          const v = Store.getVehicleState(id);
+          const check = checkModeSwitch(v, target);
+          if (!check.allowed) {
+            showWbToast(check.reasons.join('；'));
+            return;
+          }
+          showMobileConfirm({
+            title: '确认切换运营模式',
+            message:
+              '将「' + (v.label || v.name) + '」从「' +
+              modeLabel(v.operationMode) + '」切换为「' +
+              modeLabel(target) + '」？切换后该车的可用作业方式将发生变化。',
+            confirmText: '确认切换',
+            cancelText: '取消',
+            onConfirm: function () {
+              applyModeSwitch(id, target);
+            },
+          });
+        });
+      });
+    }
+
+    renderGroups();
+
+    document.getElementById('btn-bind').addEventListener('click', function () {
+      showWbToast('演示环境：绑定流程请参考原 B 端绑车页');
+    });
+  </script>
+</body>
+</html>
