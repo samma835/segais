@@ -257,54 +257,51 @@ function shortCommit(commit) {
   return commit ? commit.slice(0, 12) : "";
 }
 
-async function getGitStatus() {
+async function syncGitUpdates() {
   const git = getGitConfig();
 
   if (!git.enabled) {
-    logInfo("git_status_disabled");
-    return { enabled: false };
+    logInfo("git_sync_disabled");
+    return { enabled: false, updated: false };
   }
 
-  logInfo("git_status_check_start", { repoPath: git.repoPath, remote: git.remote, branch: git.branch });
+  logInfo("git_sync_start", { repoPath: git.repoPath, remote: git.remote, branch: git.branch });
   await runGit(["fetch", git.remote, git.branch], git.repoPath);
   const local = await runGit(["rev-parse", "HEAD"], git.repoPath);
   const remote = await runGit(["rev-parse", `${git.remote}/${git.branch}`], git.repoPath);
   const hasUpdates = local.stdout !== remote.stdout;
 
-  logInfo("git_status_check_success", {
+  if (!hasUpdates) {
+    logInfo("git_sync_no_updates", {
+      repoPath: git.repoPath,
+      remote: git.remote,
+      branch: git.branch,
+      local: shortCommit(local.stdout),
+      remoteHead: shortCommit(remote.stdout),
+    });
+
+    return {
+      enabled: true,
+      updated: false,
+      remote: git.remote,
+      branch: git.branch,
+      local: shortCommit(local.stdout),
+      remoteHead: shortCommit(remote.stdout),
+    };
+  }
+
+  logInfo("git_sync_pull_start", {
     repoPath: git.repoPath,
     remote: git.remote,
     branch: git.branch,
-    hasUpdates,
     local: shortCommit(local.stdout),
     remoteHead: shortCommit(remote.stdout),
   });
 
-  return {
-    enabled: true,
-    busy: false,
-    remote: git.remote,
-    branch: git.branch,
-    hasUpdates,
-    local: shortCommit(local.stdout),
-    remoteHead: shortCommit(remote.stdout),
-  };
-}
-
-async function pullGitUpdates() {
-  const git = getGitConfig();
-
-  if (!git.enabled) {
-    const error = new Error("Git sync is disabled.");
-    error.status = 400;
-    logWarn("git_pull_disabled");
-    throw error;
-  }
-
-  logInfo("git_pull_start", { repoPath: git.repoPath, remote: git.remote, branch: git.branch });
   await runGit(["pull", "--ff-only", git.remote, git.branch], git.repoPath);
   const head = await runGit(["rev-parse", "HEAD"], git.repoPath);
-  logInfo("git_pull_success", {
+
+  logInfo("git_sync_pull_success", {
     repoPath: git.repoPath,
     remote: git.remote,
     branch: git.branch,
@@ -312,9 +309,12 @@ async function pullGitUpdates() {
   });
 
   return {
+    enabled: true,
     updated: true,
     remote: git.remote,
     branch: git.branch,
+    local: shortCommit(local.stdout),
+    remoteHead: shortCommit(remote.stdout),
     head: shortCommit(head.stdout),
   };
 }
@@ -539,23 +539,10 @@ app.get("/api/me", (req, res) => {
   res.json({ username: req.user.username, sessionExpiresInDays: 7 });
 });
 
-app.get(
-  "/api/git/status",
-  asyncHandler(async (req, res) => {
-    if (gitBusy) {
-      logInfo("git_status_busy");
-      res.json({ enabled: true, busy: true, hasUpdates: false });
-      return;
-    }
-
-    res.json(await withGitLock(getGitStatus));
-  })
-);
-
 app.post(
-  "/api/git/pull",
+  "/api/git/sync",
   asyncHandler(async (req, res) => {
-    res.json(await withGitLock(pullGitUpdates));
+    res.json(await withGitLock(syncGitUpdates));
   })
 );
 

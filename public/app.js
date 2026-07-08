@@ -3,7 +3,6 @@ import mermaid from "/vendor/mermaid/mermaid.esm.min.mjs";
 const treeElement = document.querySelector("#tree");
 const previewElement = document.querySelector("#preview");
 const refreshButton = document.querySelector("#refreshTree");
-const gitUpdateButton = document.querySelector("#gitUpdate");
 const collapseSidebarButton = document.querySelector("#collapseSidebar");
 const restoreSidebarButton = document.querySelector("#restoreSidebar");
 const refreshStatus = document.querySelector("#refreshStatus");
@@ -15,7 +14,6 @@ const maxSidebarRatio = 0.5;
 let activeItem = null;
 let currentTree = [];
 let previewRequestId = 0;
-let gitStatusChecking = false;
 
 mermaid.initialize({
   startOnLoad: false,
@@ -218,11 +216,6 @@ function findNodeById(nodes, id) {
 }
 
 async function loadTree({ reloadPreview = false } = {}) {
-  refreshButton.disabled = true;
-  if (reloadPreview) {
-    refreshStatus.textContent = "刷新中...";
-  }
-
   try {
     const response = await fetch("/api/tree", { headers: { Accept: "application/json" } });
 
@@ -239,9 +232,6 @@ async function loadTree({ reloadPreview = false } = {}) {
       treeElement.replaceChildren(empty);
     } else {
       treeElement.replaceChildren(...currentTree.map(createTreeNode));
-    }
-    if (reloadPreview) {
-      refreshStatus.textContent = "";
     }
 
     if (reloadPreview) {
@@ -262,88 +252,45 @@ async function loadTree({ reloadPreview = false } = {}) {
     }
   } catch (error) {
     console.error("Tree load failed:", error);
-    refreshStatus.textContent = "刷新失败";
+    refreshStatus.textContent = `刷新失败：${error.message}`;
     showError(error.message);
+  }
+}
+
+async function syncGitUpdates() {
+  const response = await fetch("/api/git/sync", {
+    method: "POST",
+    headers: { Accept: "application/json" },
+  });
+
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(data.error || "Git 同步失败");
+  }
+
+  return data;
+}
+
+async function refreshDocs() {
+  refreshButton.disabled = true;
+  refreshStatus.textContent = "检查更新中...";
+
+  try {
+    const syncResult = await syncGitUpdates();
+
+    if (syncResult.enabled && syncResult.updated) {
+      refreshStatus.textContent = "已拉取更新，刷新目录中...";
+    } else {
+      refreshStatus.textContent = "刷新目录中...";
+    }
+
+    await loadTree({ reloadPreview: true });
+    refreshStatus.textContent = syncResult.enabled && syncResult.updated ? `已更新到 ${syncResult.head}` : "";
+  } catch (error) {
+    console.error("Refresh failed:", error);
+    refreshStatus.textContent = `刷新失败：${error.message}`;
   } finally {
     refreshButton.disabled = false;
-  }
-}
-
-function setGitUpdateVisible(visible) {
-  gitUpdateButton.hidden = !visible;
-}
-
-async function checkGitStatus() {
-  if (gitStatusChecking) {
-    return;
-  }
-
-  gitStatusChecking = true;
-  gitUpdateButton.disabled = true;
-
-  try {
-    const response = await fetch("/api/git/status", { headers: { Accept: "application/json" } });
-
-    if (!response.ok) {
-      console.warn("Git status check failed:", response.status);
-      setGitUpdateVisible(false);
-      return;
-    }
-
-    const status = await response.json();
-    if (!status.enabled) {
-      setGitUpdateVisible(false);
-      return;
-    }
-
-    if (status.busy) {
-      setGitUpdateVisible(true);
-      gitUpdateButton.disabled = true;
-      gitUpdateButton.title = "Git 操作执行中";
-      refreshStatus.textContent = "Git 操作执行中...";
-      return;
-    }
-
-    setGitUpdateVisible(status.hasUpdates);
-    gitUpdateButton.disabled = false;
-    gitUpdateButton.title = status.hasUpdates
-      ? `拉取 ${status.branch} 更新：${status.local} → ${status.remoteHead}`
-      : "没有可拉取更新";
-  } catch (error) {
-    console.error("Git status check failed:", error);
-    setGitUpdateVisible(false);
-  } finally {
-    gitStatusChecking = false;
-    if (gitUpdateButton.hidden) {
-      gitUpdateButton.disabled = false;
-    }
-  }
-}
-
-async function pullGitUpdates() {
-  gitUpdateButton.disabled = true;
-  refreshStatus.textContent = "正在拉取更新...";
-
-  try {
-    const response = await fetch("/api/git/pull", {
-      method: "POST",
-      headers: { Accept: "application/json" },
-    });
-
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      throw new Error(data.error || "拉取更新失败");
-    }
-
-    refreshStatus.textContent = `已更新到 ${data.head}`;
-    setGitUpdateVisible(false);
-    await loadTree({ reloadPreview: true });
-    await checkGitStatus();
-  } catch (error) {
-    console.error("Git pull failed:", error);
-    refreshStatus.textContent = `拉取更新失败：${error.message}`;
-    setGitUpdateVisible(false);
-    gitUpdateButton.disabled = false;
   }
 }
 
@@ -401,8 +348,7 @@ function bindResizer() {
   });
 }
 
-refreshButton.addEventListener("click", () => loadTree({ reloadPreview: true }));
-gitUpdateButton.addEventListener("click", pullGitUpdates);
+refreshButton.addEventListener("click", refreshDocs);
 collapseSidebarButton.addEventListener("click", () => setSidebarCollapsed(true));
 restoreSidebarButton.addEventListener("click", () => setSidebarCollapsed(false));
 window.addEventListener("popstate", () => {
@@ -413,5 +359,4 @@ restoreSidebarWidth();
 restoreSidebarCollapsed();
 bindResizer();
 loadTree()
-  .then(() => openItemFromUrl())
-  .then(() => checkGitStatus());
+  .then(() => openItemFromUrl());

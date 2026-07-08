@@ -75,14 +75,14 @@ button {
   min-width: 0;
 }
 
-.toolbar {
+.header-actions {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   flex: 0 0 auto;
 }
 
-.sidebar-title-row form {
+.header-actions form {
   margin: 0;
 }
 
@@ -101,11 +101,6 @@ button {
 
 .sidebar-status:empty {
   display: none;
-}
-
-.collapse-row {
-  display: flex;
-  justify-content: flex-start;
 }
 
 .icon-button {
@@ -131,14 +126,28 @@ button {
   opacity: 0.7;
 }
 
-.git-update-button:not([hidden]) {
-  border-color: #1f883d;
-  background: #dafbe1;
-  color: #116329;
+.refresh-action {
+  width: 100%;
+  min-height: 38px;
+  border: 1px solid #d0d7de;
+  border-radius: 6px;
+  background: #f6f8fa;
+  color: #24292f;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-weight: 650;
 }
 
-.git-update-button:not([hidden]):hover {
-  background: #aceebb;
+.refresh-action:hover {
+  background: #eef1f4;
+}
+
+.refresh-action:disabled {
+  cursor: wait;
+  opacity: 0.72;
 }
 
 .tree {
