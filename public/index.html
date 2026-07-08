@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Docs Base</title>
+    <link rel="stylesheet" href="/assets/styles.css">
+    <script type="module" src="/assets/app.js"></script>
+  </head>
+  <body>
+    <main class="shell">
+      <aside class="sidebar" id="sidebar">
+        <header class="sidebar-header">
+          <div>
+            <h1>Docs Base</h1>
+            <p id="refreshStatus">未刷新</p>
+          </div>
+          <button class="icon-button" id="refreshTree" type="button" aria-label="刷新目录" title="刷新目录">
+            <span aria-hidden="true">↻</span>
+          </button>
+        </header>
+        <nav class="tree" id="tree" aria-label="文档目录"></nav>
+      </aside>
+      <div class="resizer" id="resizer" role="separator" aria-orientation="vertical" aria-label="调整目录宽度"></div>
+      <section class="preview" id="preview">
+        <div class="empty-state">
+          <h2>选择左侧文档开始预览</h2>
+          <p>支持 docs 下的 Markdown 和 html 下的静态 HTML。</p>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

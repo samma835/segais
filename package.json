@@ -1,0 +1,21 @@
+{
+  "name": "docs-base",
+  "version": "1.0.0",
+  "main": "app.js",
+  "scripts": {
+    "start": "node app.js",
+    "check": "node --check app.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git@codeup.aliyun.com:693625109add35de197c194a/flow/docs-base.git"
+  },
+  "author": "samma",
+  "license": "ISC",
+  "description": "Git-friendly document preview service for Markdown and static HTML.",
+  "dependencies": {
+    "express": "^4.19.2",
+    "markdown-it": "^14.1.0",
+    "mermaid": "^10.9.6"
+  }
+}
