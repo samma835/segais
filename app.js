@@ -7,7 +7,7 @@ const express = require("express");
 const MarkdownIt = require("markdown-it");
 
 const app = express();
-const port = Number(process.env.PORT || 3000);
+const port = Number(process.env.PORT || 9002);
 const sessionMaxAgeMs = 7 * 24 * 60 * 60 * 1000;
 
 const rootDir = __dirname;
