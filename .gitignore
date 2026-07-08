@@ -1,3 +1,4 @@
 node_modules/
+config/auth.local.json
 .DS_Store
 *.log

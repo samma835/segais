@@ -15,9 +15,16 @@
             <h1>Docs Base</h1>
             <p id="refreshStatus">未刷新</p>
           </div>
-          <button class="icon-button" id="refreshTree" type="button" aria-label="刷新目录" title="刷新目录">
-            <span aria-hidden="true">↻</span>
-          </button>
+          <div class="toolbar">
+            <form action="/logout" method="post">
+              <button class="icon-button" type="submit" aria-label="退出登录" title="退出登录">
+                <span aria-hidden="true">⎋</span>
+              </button>
+            </form>
+            <button class="icon-button" id="refreshTree" type="button" aria-label="刷新目录" title="刷新目录">
+              <span aria-hidden="true">↻</span>
+            </button>
+          </div>
         </header>
         <nav class="tree" id="tree" aria-label="文档目录"></nav>
       </aside>

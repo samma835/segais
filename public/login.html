@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>登录 - Docs Base</title>
+    <link rel="stylesheet" href="/assets/styles.css">
+  </head>
+  <body class="login-page">
+    <main class="login-panel">
+      <h1>Docs Base</h1>
+      <p class="login-copy">登录后可连续使用 7 天。</p>
+      <p class="login-error" id="loginError" hidden></p>
+      <form class="login-form" action="/login" method="post">
+        <label>
+          用户名
+          <input name="username" type="text" autocomplete="username" required autofocus>
+        </label>
+        <label>
+          密码
+          <input name="password" type="password" autocomplete="current-password" required>
+        </label>
+        <button type="submit">登录</button>
+      </form>
+    </main>
+    <script>
+      const messages = {
+        config: "请先在本地创建 config/auth.local.json 登录配置。",
+        invalid: "用户名或密码不正确。",
+      };
+      const error = new URLSearchParams(window.location.search).get("error");
+      const target = document.querySelector("#loginError");
+      if (messages[error]) {
+        target.textContent = messages[error];
+        target.hidden = false;
+      }
+    </script>
+  </body>
+</html>

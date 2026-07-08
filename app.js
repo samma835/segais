@@ -1,17 +1,20 @@
 const fs = require("fs");
 const fsp = require("fs/promises");
+const crypto = require("crypto");
 const path = require("path");
 const express = require("express");
 const MarkdownIt = require("markdown-it");
 
 const app = express();
 const port = Number(process.env.PORT || 3000);
+const sessionMaxAgeMs = 7 * 24 * 60 * 60 * 1000;
 
 const rootDir = __dirname;
 const docsRoot = path.join(rootDir, "docs");
 const htmlRoot = path.join(rootDir, "html");
 const publicRoot = path.join(rootDir, "public");
 const mermaidRoot = path.join(rootDir, "node_modules", "mermaid", "dist");
+const authConfigPath = process.env.DOCS_AUTH_CONFIG || path.join(rootDir, "config", "auth.local.json");
 
 const md = new MarkdownIt({
   html: false,
@@ -123,8 +126,215 @@ function asyncHandler(handler) {
   };
 }
 
+function base64url(input) {
+  return Buffer.from(input).toString("base64url");
+}
+
+function parseCookies(cookieHeader = "") {
+  const cookies = {};
+
+  cookieHeader.split(";").forEach((cookie) => {
+    const index = cookie.indexOf("=");
+    if (index === -1) {
+      return;
+    }
+
+    const name = cookie.slice(0, index).trim();
+    const value = cookie.slice(index + 1).trim();
+    if (name) {
+      cookies[name] = decodeURIComponent(value);
+    }
+  });
+
+  return cookies;
+}
+
+function readAuthConfig() {
+  if (!fs.existsSync(authConfigPath)) {
+    const error = new Error("Auth config is missing.");
+    error.status = 503;
+    throw error;
+  }
+
+  let config;
+  try {
+    config = JSON.parse(fs.readFileSync(authConfigPath, "utf8"));
+  } catch (error) {
+    const configError = new Error("Auth config is invalid JSON.");
+    configError.status = 503;
+    throw configError;
+  }
+
+  if (!config.sessionSecret || !Array.isArray(config.users) || config.users.length === 0) {
+    const error = new Error("Auth config must include sessionSecret and users.");
+    error.status = 503;
+    throw error;
+  }
+
+  return config;
+}
+
+function safeEqual(left, right) {
+  const leftBuffer = Buffer.from(String(left));
+  const rightBuffer = Buffer.from(String(right));
+
+  if (leftBuffer.length !== rightBuffer.length) {
+    return false;
+  }
+
+  return crypto.timingSafeEqual(leftBuffer, rightBuffer);
+}
+
+function hashPassword(password) {
+  return crypto.createHash("sha256").update(password).digest("hex");
+}
+
+function verifyPassword(user, password) {
+  if (typeof user.password === "string") {
+    return safeEqual(user.password, password);
+  }
+
+  if (typeof user.passwordSha256 === "string") {
+    return safeEqual(user.passwordSha256, hashPassword(password));
+  }
+
+  return false;
+}
+
+function signPayload(payload, secret) {
+  return crypto.createHmac("sha256", secret).update(payload).digest("base64url");
+}
+
+function createSessionCookie(username, secret) {
+  const payload = base64url(
+    JSON.stringify({
+      username,
+      exp: Date.now() + sessionMaxAgeMs,
+    })
+  );
+  const signature = signPayload(payload, secret);
+
+  return `${payload}.${signature}`;
+}
+
+function verifySessionCookie(token, secret) {
+  if (!token || !token.includes(".")) {
+    return null;
+  }
+
+  try {
+    const [payload, signature] = token.split(".");
+    const expectedSignature = signPayload(payload, secret);
+
+    if (!safeEqual(signature, expectedSignature)) {
+      return null;
+    }
+
+    const session = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
+    if (!session.username || !session.exp || session.exp < Date.now()) {
+      return null;
+    }
+
+    return session;
+  } catch (error) {
+    return null;
+  }
+}
+
+function setSessionCookie(res, token) {
+  res.cookie("docs_base_session", token, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: false,
+    maxAge: sessionMaxAgeMs,
+    path: "/",
+  });
+}
+
+function clearSessionCookie(res) {
+  res.clearCookie("docs_base_session", {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: false,
+    path: "/",
+  });
+}
+
+function redirectToLogin(res, reason) {
+  const suffix = reason ? `?error=${encodeURIComponent(reason)}` : "";
+  res.redirect(`/login${suffix}`);
+}
+
+function requireAuth(req, res, next) {
+  let config;
+
+  try {
+    config = readAuthConfig();
+  } catch (error) {
+    if (req.path.startsWith("/api/")) {
+      res.status(error.status || 500).json({ error: error.message });
+      return;
+    }
+
+    redirectToLogin(res, "config");
+    return;
+  }
+
+  const cookies = parseCookies(req.headers.cookie);
+  const session = verifySessionCookie(cookies.docs_base_session, config.sessionSecret);
+
+  if (!session) {
+    if (req.path.startsWith("/api/")) {
+      res.status(401).json({ error: "Login required." });
+      return;
+    }
+
+    redirectToLogin(res);
+    return;
+  }
+
+  req.user = { username: session.username };
+  next();
+}
+
+app.use(express.urlencoded({ extended: false }));
 app.use("/assets", express.static(publicRoot, { index: false }));
 app.use("/vendor/mermaid", express.static(mermaidRoot, { index: false }));
+
+app.get("/login", (req, res) => {
+  res.sendFile(path.join(publicRoot, "login.html"));
+});
+
+app.post("/login", (req, res) => {
+  let config;
+
+  try {
+    config = readAuthConfig();
+  } catch (error) {
+    redirectToLogin(res, "config");
+    return;
+  }
+
+  const username = String(req.body.username || "").trim();
+  const password = String(req.body.password || "");
+  const user = config.users.find((item) => item.username === username);
+
+  if (!user || !verifyPassword(user, password)) {
+    redirectToLogin(res, "invalid");
+    return;
+  }
+
+  setSessionCookie(res, createSessionCookie(username, config.sessionSecret));
+  res.redirect("/");
+});
+
+app.post("/logout", (req, res) => {
+  clearSessionCookie(res);
+  res.redirect("/login");
+});
+
+app.use(requireAuth);
+
 app.use(
   "/preview/html",
   express.static(htmlRoot, {
@@ -134,6 +344,10 @@ app.use(
     maxAge: 0,
   })
 );
+
+app.get("/api/me", (req, res) => {
+  res.json({ username: req.user.username, sessionExpiresInDays: 7 });
+});
 
 app.get(
   "/api/tree",
