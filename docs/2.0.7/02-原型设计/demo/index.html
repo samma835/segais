@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>C 端二期 · 停靠点 Demo</title>
+  <link rel="stylesheet" href="../../C端小程序改造/demo/css/common.css" />
+  <style>
+    body{background:#f5f7fa;padding:24px;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}
+    h1{font-size:20px;margin-bottom:8px}
+    .sub{color:#666;font-size:14px;margin-bottom:24px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}
+    .link-card{display:block;background:#fff;border-radius:12px;padding:16px 20px;text-decoration:none;color:inherit;box-shadow:0 1px 4px rgba(0,0,0,.06)}
+    .link-card:hover{box-shadow:0 4px 12px rgba(0,0,0,.1)}
+    .link-card h3{font-size:15px;margin-bottom:6px;color:#1890ff}
+    .link-card p{font-size:13px;color:#666;margin:0}
+    .tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:4px;background:#e6f7ff;color:#096dd9;margin-top:8px}
+  </style>
+</head>
+<body>
+  <h1>C 端二期 · 停靠点租赁</h1>
+  <p class="sub">交互原型 v1.4 · 关联 <a href="../PRD-C端二期-平面点与途径点租赁.md">PRD</a></p>
+
+  <h2 style="font-size:16px;margin:24px 0 12px">PC 后台</h2>
+  <div class="grid">
+    <a class="link-card" href="../admin/停靠点列表.html">
+      <h3>停靠点列表</h3>
+      <p>图片、名称/编号搜索、拉取同步、启停</p>
+      <span class="tag">AC-1 · AC-2</span>
+    </a>
+    <a class="link-card" href="../../C端小程序改造/admin/rental-orders.html">
+      <h3>租赁订单列表</h3>
+      <p>一期/二期订单；二期详情展示停靠点进度表</p>
+      <span class="tag">AC-13</span>
+    </a>
+  </div>
+
+  <h2 style="font-size:16px;margin:24px 0 12px">C 端小程序</h2>
+  <div class="grid">
+    <a class="link-card" href="rental-create-waypoints.html">
+      <h3>下单 · 高德式选点</h3>
+      <p>起点 + 途径点 + 终点；允许重复；按停靠点计费</p>
+      <span class="tag">AC-3 · AC-4</span>
+    </a>
+    <a class="link-card" href="rental-detail-waypoints.html?status=in_progress_departing">
+      <h3>详情 · 进行中（前往起点）</h3>
+      <p>in_progress · 首站前往中</p>
+    </a>
+    <a class="link-card" href="rental-detail-waypoints.html?status=first_stop_waiting">
+      <h3>详情 · 起点等待（可取消）</h3>
+      <p>停留倒计时 · 10min 内可取消 + 继续</p>
+    </a>
+    <a class="link-card" href="rental-detail-waypoints.html?status=second_stop_waiting">
+      <h3>详情 · 终点等待（不可取消）</h3>
+      <p>首站已离开 · 仅继续/结束配送</p>
+      <span class="tag">AC-6 · AC-7</span>
+    </a>
+    <a class="link-card" href="rental-detail-waypoints.html?status=in_transit_second">
+      <h3>详情 · 前往下一站</h3>
+      <p>起点已完成，终点前往中</p>
+    </a>
+    <a class="link-card" href="rental-detail-waypoints.html?status=signal_gap_fallback">
+      <h3>详情 · 断网兜底（结果态）</h3>
+      <p>上报第 5 站，序号 1～4 批量完成</p>
+      <span class="tag">AC-9</span>
+    </a>
+    <a class="link-card" href="rental-detail-waypoints.html?status=signal_gap_live">
+      <h3>详情 · 断网兜底（模拟）</h3>
+      <p>从首站前往中自动跳站上报至第 5 站</p>
+      <span class="tag">AC-9</span>
+    </a>
+  </div>
+</body>
+</html>
