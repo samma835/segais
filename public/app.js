@@ -354,8 +354,8 @@ async function pullGitUpdates() {
     await checkGitStatus();
   } catch (error) {
     console.error("Git pull failed:", error);
-    refreshStatus.textContent = "拉取更新失败";
-    showError(error.message);
+    refreshStatus.textContent = `拉取更新失败：${error.message}`;
+    setGitUpdateVisible(false);
     gitUpdateButton.disabled = false;
   }
 }
