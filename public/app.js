@@ -123,7 +123,7 @@ function loadHtml(item, requestId) {
   const frame = document.createElement("iframe");
   frame.className = "html-preview";
   frame.title = item.name;
-  frame.sandbox = "allow-forms allow-modals allow-popups allow-scripts";
+  frame.sandbox = "allow-forms allow-modals allow-popups allow-same-origin allow-scripts";
   frame.src = `/preview/html/${encodePreviewPath(item.path)}`;
   setPreview(frame);
 }
