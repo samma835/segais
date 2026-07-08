@@ -2,6 +2,7 @@ const fs = require("fs");
 const fsp = require("fs/promises");
 const crypto = require("crypto");
 const path = require("path");
+const { spawn } = require("child_process");
 const express = require("express");
 const MarkdownIt = require("markdown-it");
 
@@ -15,6 +16,7 @@ const htmlRoot = path.join(rootDir, "html");
 const publicRoot = path.join(rootDir, "public");
 const mermaidRoot = path.join(rootDir, "node_modules", "mermaid", "dist");
 const authConfigPath = process.env.DOCS_AUTH_CONFIG || path.join(rootDir, "config", "auth.local.json");
+let gitBusy = false;
 
 const md = new MarkdownIt({
   html: false,
@@ -123,6 +125,111 @@ async function ensureContentDirs() {
 function asyncHandler(handler) {
   return (req, res, next) => {
     Promise.resolve(handler(req, res, next)).catch(next);
+  };
+}
+
+function runGit(args, cwd) {
+  return new Promise((resolve, reject) => {
+    const child = spawn("git", args, { cwd });
+    let stdout = "";
+    let stderr = "";
+
+    child.stdout.on("data", (data) => {
+      stdout += data.toString();
+    });
+
+    child.stderr.on("data", (data) => {
+      stderr += data.toString();
+    });
+
+    child.on("error", reject);
+    child.on("close", (code) => {
+      if (code === 0) {
+        resolve({ stdout: stdout.trim(), stderr: stderr.trim() });
+        return;
+      }
+
+      const error = new Error(stderr.trim() || stdout.trim() || `git ${args.join(" ")} failed`);
+      error.status = 500;
+      reject(error);
+    });
+  });
+}
+
+function getGitConfig() {
+  const config = readAuthConfig();
+  const git = config.git || {};
+
+  if (git.enabled !== true) {
+    return { enabled: false };
+  }
+
+  return {
+    enabled: true,
+    repoPath: path.resolve(rootDir, git.repoPath || rootDir),
+    remote: String(git.remote || "origin"),
+    branch: String(git.branch || "main"),
+  };
+}
+
+async function withGitLock(task) {
+  if (gitBusy) {
+    const error = new Error("Git operation is already running.");
+    error.status = 409;
+    throw error;
+  }
+
+  gitBusy = true;
+  try {
+    return await task();
+  } finally {
+    gitBusy = false;
+  }
+}
+
+function shortCommit(commit) {
+  return commit ? commit.slice(0, 12) : "";
+}
+
+async function getGitStatus() {
+  const git = getGitConfig();
+
+  if (!git.enabled) {
+    return { enabled: false };
+  }
+
+  await runGit(["fetch", git.remote, git.branch], git.repoPath);
+  const local = await runGit(["rev-parse", "HEAD"], git.repoPath);
+  const remote = await runGit(["rev-parse", `${git.remote}/${git.branch}`], git.repoPath);
+
+  return {
+    enabled: true,
+    busy: false,
+    remote: git.remote,
+    branch: git.branch,
+    hasUpdates: local.stdout !== remote.stdout,
+    local: shortCommit(local.stdout),
+    remoteHead: shortCommit(remote.stdout),
+  };
+}
+
+async function pullGitUpdates() {
+  const git = getGitConfig();
+
+  if (!git.enabled) {
+    const error = new Error("Git sync is disabled.");
+    error.status = 400;
+    throw error;
+  }
+
+  await runGit(["pull", "--ff-only", git.remote, git.branch], git.repoPath);
+  const head = await runGit(["rev-parse", "HEAD"], git.repoPath);
+
+  return {
+    updated: true,
+    remote: git.remote,
+    branch: git.branch,
+    head: shortCommit(head.stdout),
   };
 }
 
@@ -348,6 +455,25 @@ app.use(
 app.get("/api/me", (req, res) => {
   res.json({ username: req.user.username, sessionExpiresInDays: 7 });
 });
+
+app.get(
+  "/api/git/status",
+  asyncHandler(async (req, res) => {
+    if (gitBusy) {
+      res.json({ enabled: true, busy: true, hasUpdates: false });
+      return;
+    }
+
+    res.json(await withGitLock(getGitStatus));
+  })
+);
+
+app.post(
+  "/api/git/pull",
+  asyncHandler(async (req, res) => {
+    res.json(await withGitLock(pullGitUpdates));
+  })
+);
 
 app.get(
   "/api/tree",

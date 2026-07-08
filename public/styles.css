@@ -98,6 +98,16 @@ button {
   opacity: 0.7;
 }
 
+.git-update-button:not([hidden]) {
+  border-color: #1f883d;
+  background: #dafbe1;
+  color: #116329;
+}
+
+.git-update-button:not([hidden]):hover {
+  background: #aceebb;
+}
+
 .tree {
   padding: 10px 8px 24px;
   overflow: auto;

@@ -3,6 +3,7 @@ import mermaid from "/vendor/mermaid/mermaid.esm.min.mjs";
 const treeElement = document.querySelector("#tree");
 const previewElement = document.querySelector("#preview");
 const refreshButton = document.querySelector("#refreshTree");
+const gitUpdateButton = document.querySelector("#gitUpdate");
 const refreshStatus = document.querySelector("#refreshStatus");
 const shell = document.querySelector(".shell");
 const resizer = document.querySelector("#resizer");
@@ -12,6 +13,7 @@ const maxSidebarRatio = 0.5;
 let activeItem = null;
 let currentTree = [];
 let previewRequestId = 0;
+let gitStatusChecking = false;
 
 mermaid.initialize({
   startOnLoad: false,
@@ -276,6 +278,81 @@ async function loadTree({ reloadPreview = false } = {}) {
   }
 }
 
+function setGitUpdateVisible(visible) {
+  gitUpdateButton.hidden = !visible;
+}
+
+async function checkGitStatus() {
+  if (gitStatusChecking) {
+    return;
+  }
+
+  gitStatusChecking = true;
+  gitUpdateButton.disabled = true;
+
+  try {
+    const response = await fetch("/api/git/status", { headers: { Accept: "application/json" } });
+
+    if (!response.ok) {
+      setGitUpdateVisible(false);
+      return;
+    }
+
+    const status = await response.json();
+    if (!status.enabled) {
+      setGitUpdateVisible(false);
+      return;
+    }
+
+    if (status.busy) {
+      setGitUpdateVisible(true);
+      gitUpdateButton.disabled = true;
+      gitUpdateButton.title = "Git 操作执行中";
+      refreshStatus.textContent = "Git 操作执行中...";
+      return;
+    }
+
+    setGitUpdateVisible(status.hasUpdates);
+    gitUpdateButton.disabled = false;
+    gitUpdateButton.title = status.hasUpdates
+      ? `拉取 ${status.branch} 更新：${status.local} → ${status.remoteHead}`
+      : "没有可拉取更新";
+  } catch (error) {
+    setGitUpdateVisible(false);
+  } finally {
+    gitStatusChecking = false;
+    if (gitUpdateButton.hidden) {
+      gitUpdateButton.disabled = false;
+    }
+  }
+}
+
+async function pullGitUpdates() {
+  gitUpdateButton.disabled = true;
+  refreshStatus.textContent = "正在拉取更新...";
+
+  try {
+    const response = await fetch("/api/git/pull", {
+      method: "POST",
+      headers: { Accept: "application/json" },
+    });
+
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(data.error || "拉取更新失败");
+    }
+
+    refreshStatus.textContent = `已更新到 ${data.head}`;
+    setGitUpdateVisible(false);
+    await loadTree({ reloadPreview: true });
+    await checkGitStatus();
+  } catch (error) {
+    refreshStatus.textContent = "拉取更新失败";
+    showError(error.message);
+    gitUpdateButton.disabled = false;
+  }
+}
+
 function setSidebarWidth(width) {
   const maxWidth = Math.floor(window.innerWidth * maxSidebarRatio);
   const nextWidth = Math.min(Math.max(width, minSidebarWidth), maxWidth);
@@ -320,10 +397,13 @@ function bindResizer() {
 }
 
 refreshButton.addEventListener("click", () => loadTree({ reloadPreview: true }));
+gitUpdateButton.addEventListener("click", pullGitUpdates);
 window.addEventListener("popstate", () => {
   openItemFromUrl({ replaceMissing: true });
 });
 
 restoreSidebarWidth();
 bindResizer();
-loadTree().then(() => openItemFromUrl());
+loadTree()
+  .then(() => openItemFromUrl())
+  .then(() => checkGitStatus());
