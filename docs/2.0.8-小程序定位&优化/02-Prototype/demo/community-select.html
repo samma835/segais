@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
+  <title>选择小区 · 定位匹配</title>
+  <link rel="stylesheet" href="css/common.css" />
+  <link rel="stylesheet" href="css/rental-theme.css" />
+  <script src="https://cdn.jsdelivr.net/npm/iconify-icon@2/dist/iconify-icon.min.js"></script>
+</head>
+<body data-demo-nav="community-select">
+  <div class="app-layout">
+    <main class="demo-main">
+      <div class="phone-shell">
+        <div class="page no-tab">
+          <div class="nav-bar fresh">
+            <span class="nav-title">选择服务小区</span>
+          </div>
+
+          <div class="section">
+            <div class="search-bar">
+              <span id="search-icon" style="color:var(--sub);display:inline-flex;align-items:center"></span>
+              <input
+                id="community-search"
+                type="search"
+                placeholder="搜索小区名称（可选全部已开通小区）"
+                autocomplete="off"
+              />
+            </div>
+            <div id="select-result" class="demo-tip-bar" style="display:none;margin:0 0 10px"></div>
+            <div id="loc-banner" class="demo-tip-bar" style="display:none;margin:0 0 10px">
+              定位未开启或获取失败。可点选「上次选择」，或搜索全部已开通小区。
+            </div>
+          </div>
+
+          <div class="section" id="last-section" style="display:none;padding-top:0">
+            <div class="section-title">上次选择</div>
+            <div class="card"></div>
+          </div>
+
+          <div class="section" id="nearby-section" style="padding-top:0">
+            <div class="section-title">附近小区</div>
+            <div class="card"></div>
+          </div>
+
+          <div class="section" id="search-section" style="display:none;padding-top:0">
+            <div class="section-title">搜索结果</div>
+            <div class="card"></div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+  <script src="js/icons.js"></script>
+  <script src="js/mock-data.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/demo-nav.js"></script>
+  <script>
+    document.getElementById('search-icon').innerHTML = antIcon('search-outlined', 18);
+  </script>
+  <script src="js/community-select-page.js"></script>
+</body>
+</html>
