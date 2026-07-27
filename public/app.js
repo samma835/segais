@@ -104,6 +104,7 @@ async function loadMarkdown(item, requestId) {
   article.className = "markdown-body";
   article.innerHTML = data.html;
   setPreview(article);
+  enhanceMarkdownTables(article);
 
   const diagrams = article.querySelectorAll(".mermaid");
   if (diagrams.length > 0) {
@@ -115,6 +116,86 @@ async function loadMarkdown(item, requestId) {
       }
     }
   }
+}
+
+function enhanceMarkdownTables(root) {
+  root.querySelectorAll("table").forEach((table) => {
+    wrapScrollableTable(table);
+    makeTableResizable(table);
+  });
+}
+
+function wrapScrollableTable(table) {
+  if (table.parentElement?.classList.contains("markdown-table-wrap")) {
+    return;
+  }
+
+  const wrapper = document.createElement("div");
+  wrapper.className = "markdown-table-wrap";
+  table.parentNode.insertBefore(wrapper, table);
+  wrapper.append(table);
+}
+
+function makeTableResizable(table) {
+  if (table.dataset.resizable === "true") {
+    return;
+  }
+
+  const sizingRow = table.tHead?.rows[0] || table.rows[0];
+  if (!sizingRow) {
+    return;
+  }
+
+  table.dataset.resizable = "true";
+  const cells = Array.from(sizingRow.cells);
+  const colgroup = document.createElement("colgroup");
+
+  cells.forEach((cell) => {
+    const col = document.createElement("col");
+    col.style.width = `${Math.max(cell.getBoundingClientRect().width, 96)}px`;
+    colgroup.append(col);
+  });
+
+  table.prepend(colgroup);
+  table.style.width = `${Math.max(table.getBoundingClientRect().width, table.parentElement.clientWidth)}px`;
+  table.style.tableLayout = "fixed";
+
+  cells.forEach((cell, index) => {
+    cell.classList.add("resizable-column");
+
+    const handle = document.createElement("span");
+    handle.className = "column-resize-handle";
+    handle.setAttribute("aria-hidden", "true");
+    handle.addEventListener("pointerdown", (event) => {
+      startColumnResize(event, table, colgroup.children[index]);
+    });
+    cell.append(handle);
+  });
+}
+
+function startColumnResize(event, table, col) {
+  event.preventDefault();
+
+  const startX = event.clientX;
+  const startColWidth = Number.parseFloat(col.style.width) || 96;
+  const startTableWidth = table.getBoundingClientRect().width;
+  const minColWidth = 72;
+
+  function resize(moveEvent) {
+    const nextColWidth = Math.max(minColWidth, startColWidth + moveEvent.clientX - startX);
+    col.style.width = `${nextColWidth}px`;
+    table.style.width = `${Math.max(startTableWidth - startColWidth + nextColWidth, table.parentElement.clientWidth)}px`;
+  }
+
+  function stopResize() {
+    document.body.classList.remove("is-column-resizing");
+    window.removeEventListener("pointermove", resize);
+    window.removeEventListener("pointerup", stopResize);
+  }
+
+  document.body.classList.add("is-column-resizing");
+  window.addEventListener("pointermove", resize);
+  window.addEventListener("pointerup", stopResize, { once: true });
 }
 
 function loadHtml(item, requestId) {
