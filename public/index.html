@@ -24,10 +24,16 @@
               </form>
             </div>
           </div>
-          <button class="refresh-action" id="refreshTree" type="button" aria-label="刷新目录" title="刷新目录">
-            <span aria-hidden="true">↻</span>
-            <span>刷新目录</span>
-          </button>
+          <div class="sidebar-actions">
+            <button class="sidebar-action" id="refreshTree" type="button" aria-label="刷新目录" title="刷新目录">
+              <span aria-hidden="true">↻</span>
+              <span>刷新</span>
+            </button>
+            <button class="sidebar-action" id="showChangelog" type="button" aria-label="查看更新日志" title="查看更新日志">
+              <span aria-hidden="true">≡</span>
+              <span>更新日志</span>
+            </button>
+          </div>
           <p class="sidebar-status" id="refreshStatus" aria-live="polite"></p>
         </header>
         <nav class="tree" id="tree" aria-label="文档目录"></nav>

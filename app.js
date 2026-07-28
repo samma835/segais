@@ -14,6 +14,7 @@ const rootDir = __dirname;
 const docsRoot = path.join(rootDir, "docs");
 const publicRoot = path.join(rootDir, "public");
 const mermaidRoot = path.join(rootDir, "node_modules", "mermaid", "dist");
+const changelogPath = path.join(rootDir, "CHANGELOG.md");
 const authConfigPath = process.env.DOCS_AUTH_CONFIG || path.join(rootDir, "config", "auth.local.json");
 let gitBusy = false;
 
@@ -578,6 +579,19 @@ app.get(
     logInfo("tree_loaded", {
       docsChildren: docsTree.children.length,
     });
+  })
+);
+
+app.get(
+  "/api/changelog",
+  asyncHandler(async (req, res) => {
+    const source = await fsp.readFile(changelogPath, "utf8");
+
+    res.json({
+      title: "更新日志",
+      html: md.render(source),
+    });
+    logInfo("changelog_loaded");
   })
 );
 

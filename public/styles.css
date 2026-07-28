@@ -126,7 +126,13 @@ button {
   opacity: 0.7;
 }
 
-.refresh-action {
+.sidebar-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.sidebar-action {
   width: 100%;
   min-height: 38px;
   border: 1px solid #d0d7de;
@@ -141,13 +147,19 @@ button {
   font-weight: 650;
 }
 
-.refresh-action:hover {
+.sidebar-action:hover {
   background: #eef1f4;
 }
 
-.refresh-action:disabled {
+.sidebar-action:disabled {
   cursor: wait;
   opacity: 0.72;
+}
+
+.sidebar-action.is-active {
+  border-color: #0969da;
+  background: #ddf4ff;
+  color: #0969da;
 }
 
 .tree {

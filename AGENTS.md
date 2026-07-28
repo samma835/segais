@@ -24,6 +24,7 @@ Project-level instructions for coding agents working in this repository.
 - Stage only files related to the current request.
 - Do not include unrelated existing working-tree changes in the commit.
 - If the user explicitly asks not to commit, follow that instruction for the current task.
+- When shipping user-visible features or fixes, check whether CHANGELOG.md should be updated in the same commit.
 
 ## Product Direction
 

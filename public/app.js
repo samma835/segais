@@ -3,6 +3,7 @@ import mermaid from "/vendor/mermaid/mermaid.esm.min.mjs";
 const treeElement = document.querySelector("#tree");
 const previewElement = document.querySelector("#preview");
 const refreshButton = document.querySelector("#refreshTree");
+const changelogButton = document.querySelector("#showChangelog");
 const collapseSidebarButton = document.querySelector("#collapseSidebar");
 const restoreSidebarButton = document.querySelector("#restoreSidebar");
 const refreshStatus = document.querySelector("#refreshStatus");
@@ -44,6 +45,13 @@ function showError(message) {
   showEmptyState("预览失败", message);
 }
 
+function clearActivePreviewState() {
+  document.querySelectorAll(".tree-item.is-active").forEach((element) => {
+    element.classList.remove("is-active");
+  });
+  changelogButton.classList.remove("is-active");
+}
+
 function encodePreviewPath(filePath) {
   return filePath
     .split("/")
@@ -63,11 +71,24 @@ function getItemFromUrl() {
   return { id: `${kind}:${filePath}` };
 }
 
+function isChangelogUrl() {
+  return new URLSearchParams(window.location.search).get("view") === "changelog";
+}
+
 function updateUrlForItem(item) {
   const url = new URL(window.location.href);
+  url.searchParams.delete("view");
   url.searchParams.set("type", item.kind);
   url.searchParams.set("path", item.path);
   window.history.pushState({ itemId: item.id }, "", url);
+}
+
+function updateUrlForChangelog() {
+  const url = new URL(window.location.href);
+  url.searchParams.delete("type");
+  url.searchParams.delete("path");
+  url.searchParams.set("view", "changelog");
+  window.history.pushState({ view: "changelog" }, "", url);
 }
 
 function getItemHref(item) {
@@ -127,6 +148,44 @@ async function loadMarkdown(item, requestId) {
       if (isCurrentPreview(requestId)) {
         throw error;
       }
+    }
+  }
+}
+
+async function openChangelog({ updateUrl = true } = {}) {
+  const requestId = ++previewRequestId;
+  activeItem = null;
+  if (updateUrl) {
+    updateUrlForChangelog();
+  }
+
+  clearActivePreviewState();
+  changelogButton.classList.add("is-active");
+
+  try {
+    const response = await fetch("/api/changelog", {
+      headers: { Accept: "application/json" },
+    });
+
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      throw new Error(data.error || "更新日志加载失败");
+    }
+
+    const data = await response.json();
+    if (!isCurrentPreview(requestId)) {
+      return;
+    }
+
+    const article = document.createElement("article");
+    article.className = "markdown-body changelog-body";
+    article.innerHTML = data.html;
+    setPreview(article);
+    enhanceMarkdownTables(article);
+  } catch (error) {
+    if (isCurrentPreview(requestId)) {
+      console.error("Changelog load failed:", error);
+      showError(error.message);
     }
   }
 }
@@ -414,9 +473,7 @@ async function openItem(item, { updateUrl = true } = {}) {
   }
 
   expandTreeForItem(item);
-  document.querySelectorAll(".tree-item.is-active").forEach((element) => {
-    element.classList.remove("is-active");
-  });
+  clearActivePreviewState();
   document.querySelector(`[data-node-id="${CSS.escape(item.id)}"]`)?.classList.add("is-active");
 
   try {
@@ -434,6 +491,11 @@ async function openItem(item, { updateUrl = true } = {}) {
 }
 
 async function openItemFromUrl({ replaceMissing = false } = {}) {
+  if (isChangelogUrl()) {
+    await openChangelog({ updateUrl: false });
+    return true;
+  }
+
   const route = getItemFromUrl();
   if (!route) {
     return false;
@@ -652,6 +714,7 @@ function bindResizer() {
 }
 
 refreshButton.addEventListener("click", refreshDocs);
+changelogButton.addEventListener("click", () => openChangelog());
 collapseSidebarButton.addEventListener("click", () => setSidebarCollapsed(true));
 restoreSidebarButton.addEventListener("click", () => setSidebarCollapsed(false));
 window.addEventListener("popstate", () => {
