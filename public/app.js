@@ -14,6 +14,7 @@ const maxSidebarRatio = 0.5;
 let activeItem = null;
 let currentTree = [];
 let previewRequestId = 0;
+let imageViewer = null;
 
 mermaid.initialize({
   startOnLoad: false,
@@ -69,6 +70,17 @@ function updateUrlForItem(item) {
   window.history.pushState({ itemId: item.id }, "", url);
 }
 
+function getItemHref(item) {
+  const url = new URL("/", window.location.origin);
+  url.searchParams.set("type", item.kind);
+  url.searchParams.set("path", item.path);
+  return `${url.pathname}${url.search}`;
+}
+
+function shouldOpenInPreview(event) {
+  return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
+}
+
 function expandTreeForItem(item) {
   const activeButton = document.querySelector(`[data-node-id="${CSS.escape(item.id)}"]`);
   let current = activeButton?.parentElement;
@@ -103,6 +115,7 @@ async function loadMarkdown(item, requestId) {
   const article = document.createElement("article");
   article.className = "markdown-body";
   article.innerHTML = data.html;
+  enhanceMarkdownImages(article, item);
   setPreview(article);
   enhanceMarkdownTables(article);
 
@@ -196,6 +209,184 @@ function startColumnResize(event, table, col) {
   document.body.classList.add("is-column-resizing");
   window.addEventListener("pointermove", resize);
   window.addEventListener("pointerup", stopResize, { once: true });
+}
+
+function resolveMarkdownImageUrl(src, markdownPath) {
+  if (!src || /^(?:[a-z][a-z\d+.-]*:|\/\/|\/|#)/i.test(src)) {
+    return src;
+  }
+
+  const markdownDir = markdownPath.split("/").slice(0, -1).join("/");
+  const basePath = markdownDir ? `/preview/docs/${encodePreviewPath(markdownDir)}/` : "/preview/docs/";
+  const baseUrl = new URL(basePath, window.location.origin);
+  const resolvedUrl = new URL(src, baseUrl);
+
+  return `${resolvedUrl.pathname}${resolvedUrl.search}${resolvedUrl.hash}`;
+}
+
+function getImageName(src) {
+  try {
+    const url = new URL(src, window.location.href);
+    return decodeURIComponent(url.pathname.split("/").filter(Boolean).pop() || "image");
+  } catch (error) {
+    return "image";
+  }
+}
+
+function enhanceMarkdownImages(root, item) {
+  const images = Array.from(root.querySelectorAll("img"));
+  const viewableImages = images.flatMap((image) => {
+    const src = resolveMarkdownImageUrl(image.getAttribute("src") || "", item.path);
+    if (!src) {
+      return [];
+    }
+
+    image.src = src;
+    image.classList.add("previewable-image");
+    image.tabIndex = 0;
+    image.setAttribute("role", "button");
+    image.setAttribute("title", "查看大图");
+
+    return [{
+      element: image,
+      src,
+      alt: image.getAttribute("alt") || "",
+      name: getImageName(src),
+    }];
+  });
+
+  viewableImages.forEach((imageItem, index) => {
+    imageItem.element.addEventListener("click", (event) => {
+      event.preventDefault();
+      openImageViewer(viewableImages, index);
+    });
+    imageItem.element.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") {
+        return;
+      }
+
+      event.preventDefault();
+      openImageViewer(viewableImages, index);
+    });
+  });
+}
+
+function ensureImageViewer() {
+  if (imageViewer) {
+    return imageViewer;
+  }
+
+  const overlay = document.createElement("div");
+  overlay.className = "image-viewer";
+  overlay.hidden = true;
+
+  const toolbar = document.createElement("div");
+  toolbar.className = "image-viewer-toolbar";
+
+  const counter = document.createElement("span");
+  counter.className = "image-viewer-counter";
+
+  const saveLink = document.createElement("a");
+  saveLink.className = "image-viewer-action";
+  saveLink.textContent = "保存";
+  saveLink.target = "_blank";
+  saveLink.rel = "noopener";
+
+  const closeButton = document.createElement("button");
+  closeButton.className = "image-viewer-action";
+  closeButton.type = "button";
+  closeButton.textContent = "关闭";
+  closeButton.addEventListener("click", closeImageViewer);
+
+  const prevButton = document.createElement("button");
+  prevButton.className = "image-viewer-nav image-viewer-prev";
+  prevButton.type = "button";
+  prevButton.setAttribute("aria-label", "上一张");
+  prevButton.textContent = "‹";
+  prevButton.addEventListener("click", () => moveImageViewer(-1));
+
+  const nextButton = document.createElement("button");
+  nextButton.className = "image-viewer-nav image-viewer-next";
+  nextButton.type = "button";
+  nextButton.setAttribute("aria-label", "下一张");
+  nextButton.textContent = "›";
+  nextButton.addEventListener("click", () => moveImageViewer(1));
+
+  const image = document.createElement("img");
+  image.className = "image-viewer-image";
+  image.alt = "";
+
+  const caption = document.createElement("div");
+  caption.className = "image-viewer-caption";
+
+  toolbar.append(counter, saveLink, closeButton);
+  overlay.append(toolbar, prevButton, image, nextButton, caption);
+  overlay.addEventListener("click", (event) => {
+    if (event.target === overlay) {
+      closeImageViewer();
+    }
+  });
+
+  document.body.append(overlay);
+  imageViewer = {
+    overlay,
+    image,
+    caption,
+    counter,
+    saveLink,
+    prevButton,
+    nextButton,
+    images: [],
+    index: 0,
+  };
+
+  return imageViewer;
+}
+
+function renderImageViewer() {
+  const viewer = ensureImageViewer();
+  const item = viewer.images[viewer.index];
+
+  viewer.image.src = item.src;
+  viewer.image.alt = item.alt;
+  viewer.caption.textContent = item.alt || item.name;
+  viewer.counter.textContent = `${viewer.index + 1} / ${viewer.images.length}`;
+  viewer.saveLink.href = item.src;
+  viewer.saveLink.download = item.name;
+  viewer.prevButton.disabled = viewer.images.length <= 1;
+  viewer.nextButton.disabled = viewer.images.length <= 1;
+}
+
+function openImageViewer(images, index) {
+  if (images.length === 0) {
+    return;
+  }
+
+  const viewer = ensureImageViewer();
+  viewer.images = images;
+  viewer.index = index;
+  renderImageViewer();
+  viewer.overlay.hidden = false;
+  document.body.classList.add("is-image-viewing");
+}
+
+function closeImageViewer() {
+  if (!imageViewer) {
+    return;
+  }
+
+  imageViewer.overlay.hidden = true;
+  imageViewer.image.removeAttribute("src");
+  document.body.classList.remove("is-image-viewing");
+}
+
+function moveImageViewer(offset) {
+  if (!imageViewer || imageViewer.images.length <= 1) {
+    return;
+  }
+
+  imageViewer.index = (imageViewer.index + offset + imageViewer.images.length) % imageViewer.images.length;
+  renderImageViewer();
 }
 
 function loadHtml(item, requestId) {
@@ -292,14 +483,21 @@ function createTreeNode(node) {
     return wrapper;
   }
 
-  const button = document.createElement("button");
-  button.className = "tree-item";
-  button.type = "button";
-  button.dataset.nodeId = node.id;
-  button.textContent = node.name;
-  button.addEventListener("click", () => openItem(node));
+  const link = document.createElement("a");
+  link.className = "tree-item";
+  link.href = getItemHref(node);
+  link.dataset.nodeId = node.id;
+  link.textContent = node.name;
+  link.addEventListener("click", (event) => {
+    if (!shouldOpenInPreview(event)) {
+      return;
+    }
 
-  wrapper.append(button);
+    event.preventDefault();
+    openItem(node);
+  });
+
+  wrapper.append(link);
   return wrapper;
 }
 
@@ -458,6 +656,19 @@ collapseSidebarButton.addEventListener("click", () => setSidebarCollapsed(true))
 restoreSidebarButton.addEventListener("click", () => setSidebarCollapsed(false));
 window.addEventListener("popstate", () => {
   openItemFromUrl({ replaceMissing: true });
+});
+window.addEventListener("keydown", (event) => {
+  if (!imageViewer || imageViewer.overlay.hidden) {
+    return;
+  }
+
+  if (event.key === "Escape") {
+    closeImageViewer();
+  } else if (event.key === "ArrowLeft") {
+    moveImageViewer(-1);
+  } else if (event.key === "ArrowRight") {
+    moveImageViewer(1);
+  }
 });
 
 restoreSidebarWidth();
