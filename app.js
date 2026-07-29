@@ -136,6 +136,8 @@ function normalizeMermaidSource(source) {
   let normalized = source
     .replace(/\u00a0/g, " ")
     .replace(/\\([\[\]])/g, "$1")
+    .replace(/[–—]{1,2}>>/g, "-->>")
+    .replace(/[–—]>/g, "->")
     .trim();
 
   const lines = normalized.split(/\r?\n/).filter((line) => line.trim());
@@ -161,22 +163,23 @@ function renderMermaidBlock(source) {
 }
 
 md.core.ruler.after("inline", "mermaid_paragraph", (state) => {
-  for (let index = 0; index < state.tokens.length - 2; index += 1) {
-    const openToken = state.tokens[index];
-    const inlineToken = state.tokens[index + 1];
-    const closeToken = state.tokens[index + 2];
+  for (let index = 0; index < state.tokens.length; index += 1) {
+    const inlineToken = state.tokens[index];
 
-    if (openToken.type !== "paragraph_open" || inlineToken.type !== "inline" || closeToken.type !== "paragraph_close") {
-      continue;
-    }
-
-    if (!isMermaidSource(inlineToken.content)) {
+    if (inlineToken.type !== "inline" || !isMermaidSource(inlineToken.content)) {
       continue;
     }
 
     const token = new state.Token("html_block", "", 0);
     token.content = renderMermaidBlock(inlineToken.content);
-    state.tokens.splice(index, 3, token);
+
+    if (state.tokens[index - 1]?.type === "paragraph_open" && state.tokens[index + 1]?.type === "paragraph_close") {
+      state.tokens.splice(index - 1, 3, token);
+      index -= 1;
+      continue;
+    }
+
+    state.tokens.splice(index, 1, token);
   }
 });
 
