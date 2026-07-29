@@ -437,6 +437,10 @@ button {
   padding: 0;
 }
 
+.markdown-color-text {
+  color: inherit;
+}
+
 .markdown-body blockquote {
   margin: 16px 0;
   padding-left: 14px;

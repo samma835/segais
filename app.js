@@ -59,6 +59,79 @@ const md = new MarkdownIt({
   breaks: false,
 });
 
+function parseLatexColorExpression(source, position) {
+  const prefix = "$\\color{";
+  if (!source.startsWith(prefix, position)) {
+    return null;
+  }
+
+  const colorStart = position + prefix.length;
+  const colorEnd = source.indexOf("}", colorStart);
+  if (colorEnd === -1 || source[colorEnd + 1] !== "{") {
+    return null;
+  }
+
+  const color = source.slice(colorStart, colorEnd).trim();
+  if (!/^#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?$/.test(color)) {
+    return null;
+  }
+
+  let depth = 1;
+  let textEnd = colorEnd + 2;
+  while (textEnd < source.length) {
+    if (source[textEnd] === "\\") {
+      textEnd += 2;
+      continue;
+    }
+
+    if (source[textEnd] === "{") {
+      depth += 1;
+    } else if (source[textEnd] === "}") {
+      depth -= 1;
+      if (depth === 0) {
+        break;
+      }
+    }
+
+    textEnd += 1;
+  }
+
+  if (depth !== 0 || source[textEnd + 1] !== "$") {
+    return null;
+  }
+
+  return {
+    color,
+    text: source.slice(colorEnd + 2, textEnd),
+    nextPosition: textEnd + 2,
+  };
+}
+
+function latexColorRule(state, silent) {
+  const parsed = parseLatexColorExpression(state.src, state.pos);
+  if (!parsed) {
+    return false;
+  }
+
+  if (!silent) {
+    const token = state.push("latex_color", "", 0);
+    token.content = parsed.text;
+    token.meta = { color: parsed.color };
+  }
+
+  state.pos = parsed.nextPosition;
+  return true;
+}
+
+md.inline.ruler.before("text", "latex_color", latexColorRule);
+
+md.renderer.rules.latex_color = (tokens, index) => {
+  const token = tokens[index];
+  const color = token.meta.color;
+
+  return `<span class="markdown-color-text" style="color: ${color}">${md.utils.escapeHtml(token.content)}</span>`;
+};
+
 const defaultFence = md.renderer.rules.fence;
 
 md.renderer.rules.fence = (tokens, index, options, env, self) => {
