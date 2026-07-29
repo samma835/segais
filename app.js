@@ -132,6 +132,54 @@ md.renderer.rules.latex_color = (tokens, index) => {
   return `<span class="markdown-color-text" style="color: ${color}">${md.utils.escapeHtml(token.content)}</span>`;
 };
 
+function normalizeMermaidSource(source) {
+  let normalized = source
+    .replace(/\u00a0/g, " ")
+    .replace(/\\([\[\]])/g, "$1")
+    .trim();
+
+  const lines = normalized.split(/\r?\n/).filter((line) => line.trim());
+  if (lines.length <= 1) {
+    normalized = normalized
+      .split(/\s{2,}/)
+      .map((part) => part.trim())
+      .filter(Boolean)
+      .join("\n");
+  }
+
+  return normalized;
+}
+
+function isMermaidSource(source) {
+  return /^(?:flowchart|graph|sequenceDiagram|classDiagram|stateDiagram(?:-v2)?|erDiagram|gantt|pie|journey|mindmap|timeline|gitGraph)\b/.test(
+    normalizeMermaidSource(source)
+  );
+}
+
+function renderMermaidBlock(source) {
+  return `<div class="mermaid">${md.utils.escapeHtml(normalizeMermaidSource(source))}</div>`;
+}
+
+md.core.ruler.after("inline", "mermaid_paragraph", (state) => {
+  for (let index = 0; index < state.tokens.length - 2; index += 1) {
+    const openToken = state.tokens[index];
+    const inlineToken = state.tokens[index + 1];
+    const closeToken = state.tokens[index + 2];
+
+    if (openToken.type !== "paragraph_open" || inlineToken.type !== "inline" || closeToken.type !== "paragraph_close") {
+      continue;
+    }
+
+    if (!isMermaidSource(inlineToken.content)) {
+      continue;
+    }
+
+    const token = new state.Token("html_block", "", 0);
+    token.content = renderMermaidBlock(inlineToken.content);
+    state.tokens.splice(index, 3, token);
+  }
+});
+
 const defaultFence = md.renderer.rules.fence;
 
 md.renderer.rules.fence = (tokens, index, options, env, self) => {
@@ -139,7 +187,7 @@ md.renderer.rules.fence = (tokens, index, options, env, self) => {
   const language = token.info.trim().split(/\s+/)[0].toLowerCase();
 
   if (language === "mermaid") {
-    return `<div class="mermaid">${md.utils.escapeHtml(token.content)}</div>`;
+    return renderMermaidBlock(token.content);
   }
 
   return defaultFence(tokens, index, options, env, self);
