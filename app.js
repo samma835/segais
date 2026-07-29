@@ -454,6 +454,23 @@ async function syncGitUpdates() {
   };
 }
 
+function scheduleServiceRestart(user) {
+  logWarn("service_restart_scheduled", { user, command: "pm2 restart docs" });
+
+  setTimeout(() => {
+    logWarn("service_restart_start", { user, command: "pm2 restart docs" });
+    const child = spawn("pm2", ["restart", "docs"], {
+      detached: true,
+      stdio: "ignore",
+    });
+
+    child.on("error", (error) => {
+      logError("service_restart_spawn_failed", { user, error: error.message });
+    });
+    child.unref();
+  }, 500);
+}
+
 function base64url(input) {
   return Buffer.from(input).toString("base64url");
 }
@@ -690,6 +707,11 @@ app.post(
     res.json(await withGitLock(syncGitUpdates));
   })
 );
+
+app.post("/api/system/restart", (req, res) => {
+  scheduleServiceRestart(req.user.username);
+  res.json({ restarting: true, command: "pm2 restart docs" });
+});
 
 app.get(
   "/api/tree",

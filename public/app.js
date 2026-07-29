@@ -4,6 +4,7 @@ const treeElement = document.querySelector("#tree");
 const previewElement = document.querySelector("#preview");
 const refreshButton = document.querySelector("#refreshTree");
 const changelogButton = document.querySelector("#showChangelog");
+const restartButton = document.querySelector("#restartService");
 const collapseSidebarButton = document.querySelector("#collapseSidebar");
 const restoreSidebarButton = document.querySelector("#restoreSidebar");
 const refreshStatus = document.querySelector("#refreshStatus");
@@ -659,6 +660,36 @@ async function refreshDocs() {
   }
 }
 
+async function restartService() {
+  if (!window.confirm("确定要重启服务吗？")) {
+    return;
+  }
+
+  restartButton.disabled = true;
+  refreshStatus.textContent = "正在发起服务重启...";
+
+  try {
+    const response = await fetch("/api/system/restart", {
+      method: "POST",
+      headers: { Accept: "application/json" },
+    });
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+      throw new Error(data.error || "服务重启失败");
+    }
+
+    refreshStatus.textContent = "服务正在重启，请稍后...";
+    window.setTimeout(() => {
+      window.location.reload();
+    }, 5000);
+  } catch (error) {
+    console.error("Restart failed:", error);
+    refreshStatus.textContent = `重启失败：${error.message}`;
+    restartButton.disabled = false;
+  }
+}
+
 function setSidebarWidth(width) {
   const maxWidth = Math.floor(window.innerWidth * maxSidebarRatio);
   const nextWidth = Math.min(Math.max(width, minSidebarWidth), maxWidth);
@@ -715,6 +746,7 @@ function bindResizer() {
 
 refreshButton.addEventListener("click", refreshDocs);
 changelogButton.addEventListener("click", () => openChangelog());
+restartButton.addEventListener("click", restartService);
 collapseSidebarButton.addEventListener("click", () => setSidebarCollapsed(true));
 restoreSidebarButton.addEventListener("click", () => setSidebarCollapsed(false));
 window.addEventListener("popstate", () => {
