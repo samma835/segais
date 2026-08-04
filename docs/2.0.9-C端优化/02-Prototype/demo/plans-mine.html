@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
+  <title>我的套餐</title>
+  <link rel="stylesheet" href="css/common.css" />
+  <link rel="stylesheet" href="css/rental-theme.css" />
+  <script src="https://cdn.jsdelivr.net/npm/iconify-icon@2/dist/iconify-icon.min.js"></script>
+</head>
+<body data-demo-nav="plans-mine" data-seed-community="1">
+  <div class="app-layout">
+    <main class="demo-main">
+      <div class="phone-shell">
+        <div class="page no-tab">
+          <div class="nav-bar">
+            <a class="nav-back" href="mine.html" id="nav-back"></a>
+            <span class="nav-title">我的套餐</span>
+          </div>
+          <div class="section">
+            <div id="list"></div>
+            <a href="plan-purchase.html" class="btn btn-mint btn-block" style="margin-top:16px">购买套餐</a>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+  <script src="js/icons.js"></script>
+  <script src="js/mock-data.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/demo-nav.js"></script>
+  <script src="js/demo-init.js"></script>
+  <script>
+    (function () {
+    if (window.__DEMO_INIT_OK__ === false) return;
+    document.getElementById('nav-back').innerHTML = antIcon('left-outlined', 20);
+    const plans = JSON.parse(localStorage.getItem(Store.KEY_PLANS) || '[]');
+    const el = document.getElementById('list');
+    if (!plans.length) {
+      el.innerHTML = '<div class="card empty-state"><p>暂无生效套餐</p><p style="font-size:12px;margin-top:8px">购买包天/包周后可多次下单抵扣</p></div>';
+    } else {
+      el.innerHTML = plans.map(p => `
+        <div class="card" style="margin-bottom:10px">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <strong>${p.label}</strong>
+            <span class="badge badge-green">生效中</span>
+          </div>
+          <div style="font-size:12px;color:var(--sub);margin-top:6px">${p.desc}</div>
+          <div style="font-size:12px;color:var(--sub);margin-top:4px">购买于 ${new Date(p.purchasedAt).toLocaleString('zh-CN')}</div>
+        </div>`).join('');
+    }
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
+  <title>租赁首页</title>
+  <link rel="stylesheet" href="css/common.css" />
+  <link rel="stylesheet" href="css/rental-theme.css" />
+  <script src="https://cdn.jsdelivr.net/npm/iconify-icon@2/dist/iconify-icon.min.js"></script>
+</head>
+<body>
+  <div class="app-layout">
+    <main class="demo-main">
+      <div class="phone-shell">
+        <div class="page" data-require-community="1">
+          <div class="nav-bar fresh">
+            <a class="nav-loc" href="community-select.html" id="nav-loc"></a>
+            <span class="nav-title">共享运力</span>
+          </div>
+
+          <div class="intro-block">
+            <div class="intro-head">
+              <span class="intro-head-tag" id="home-intro-tag">多站停靠配送</span>
+              <h2>重物不用扛，机器人送到家</h2>
+              <p id="home-intro-desc">在小区内规划起点、途径点与终点，车辆从基站出发依次经停，帮您把快递和杂物送到多个点位。按停靠点计费，省心省力。</p>
+            </div>
+            <div class="flow-steps">
+              <div class="flow-step">
+                <span class="flow-num">1</span>
+                <div class="flow-body">
+                  <div class="flow-title" id="home-step1-title">选车下单</div>
+                  <div class="flow-desc" id="home-step1-desc">选好起点、途径点与终点并支付</div>
+                </div>
+              </div>
+              <div class="flow-step">
+                <span class="flow-num">2</span>
+                <div class="flow-body">
+                  <div class="flow-title" id="home-step2-title">车辆经停配送</div>
+                  <div class="flow-desc" id="home-step2-desc">车辆出发后，依次前往各停靠点</div>
+                </div>
+              </div>
+              <div class="flow-step">
+                <span class="flow-num">3</span>
+                <div class="flow-body">
+                  <div class="flow-title" id="home-step3-title">到站装卸继续</div>
+                  <div class="flow-desc" id="home-step3-desc">每站到达后手机提醒，处理完成后点击继续；超时自动前往下一站</div>
+                </div>
+              </div>
+            </div>
+            <div class="pricing-tags">
+              <span class="pricing-tag" id="home-tag-price">按停靠点 ¥1.00/停靠点</span>
+              <span class="pricing-tag" id="home-tag-refund">10 分钟内可取消退款</span>
+              <span class="pricing-tag" id="home-tag-stay">每站最长停留 10 分钟</span>
+            </div>
+          </div>
+
+          <div class="vehicle-section">
+            <div class="vehicle-section-title">
+              <span>本小区可租车辆</span>
+              <small id="vehicle-count"></small>
+            </div>
+            <div id="vehicle-list"></div>
+          </div>
+        </div>
+        <div id="ongoing-order-float" class="ongoing-order-float"></div>
+      </div>
+    </main>
+  </div>
+  <script src="js/icons.js?v=20260727"></script>
+  <script src="js/mock-data.js?v=20260727"></script>
+  <script src="js/order-rules.js?v=20260727"></script>
+  <script src="js/storage.js?v=20260727"></script>
+  <script src="js/mock-data-v2.js?v=20260727"></script>
+  <script src="js/storage-v2.js?v=20260727"></script>
+  <script src="js/home-page.js?v=20260727"></script>
+</body>
+</html>
