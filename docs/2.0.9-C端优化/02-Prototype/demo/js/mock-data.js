@@ -50,7 +50,7 @@ const MOCK = {
     {
       communityName: '翠苑一区',
       communityId: 'c2',
-      vehicles: ['v4'],
+      vehicles: ['v4', 'v3b'],
     },
   ],
   plans: [
@@ -68,7 +68,10 @@ const MOCK = {
     c1: [
       {
         id: 'v1', name: 'T7-id043', sn: 'id043', label: 'T7-id043',
-        operationMode: 'rental', deviceStatus: 'standby', online: true,
+        supportedBusinessModes: ['rental', 'express'],
+        stopPointUnitPrice: 1500, perDeliveryPrice: null,
+        activeBusinessMode: null,
+        deviceStatus: 'standby', online: true,
         batteryPercent: 86, rentable: true, unrentableReason: '',
         rentalOccupied: false,
         slots: [{ id: 's1', status: 'idle' }, { id: 's2', status: 'idle' }],
@@ -76,7 +79,10 @@ const MOCK = {
       },
       {
         id: 'v2', name: 'T7-id052', sn: 'id052', label: 'T7-id052',
-        operationMode: 'rental', deviceStatus: 'delivery_in_progress', online: true,
+        supportedBusinessModes: ['rental'],
+        stopPointUnitPrice: 1200, perDeliveryPrice: null,
+        activeBusinessMode: 'rental',
+        deviceStatus: 'delivery_in_progress', online: true,
         batteryPercent: 62, rentable: false, unrentableReason: '使用中',
         rentalOccupied: true,
         slots: [{ id: 's1', status: 'idle' }, { id: 's2', status: 'idle' }],
@@ -84,8 +90,11 @@ const MOCK = {
       },
       {
         id: 'v3', name: 'T9-id088', sn: 'id088', label: 'T9-id088',
-        operationMode: 'express', deviceStatus: 'loading_in_progress', online: true,
-        batteryPercent: 91, rentable: false, unrentableReason: '快递配送模式',
+        supportedBusinessModes: ['takeout'],
+        stopPointUnitPrice: null, perDeliveryPrice: 350,
+        activeBusinessMode: 'express',
+        deviceStatus: 'loading_in_progress', online: true,
+        batteryPercent: 91, rentable: false, unrentableReason: '装货中',
         rentalOccupied: false,
         slots: [{ id: 's1', status: 'loaded' }],
         pendingOrders: 2, waveStatus: 'LOADING',
@@ -94,8 +103,21 @@ const MOCK = {
     c2: [
       {
         id: 'v4', name: '翠苑 R-001', sn: 'R-004', label: '翠苑 R-001',
-        operationMode: 'rental', deviceStatus: 'under_recall', online: true,
+        supportedBusinessModes: ['rental', 'express', 'takeout'],
+        stopPointUnitPrice: 1000, perDeliveryPrice: 500,
+        deviceStatus: 'under_recall', online: true,
         batteryPercent: 45, rentable: false, unrentableReason: '返航中',
+        rentalOccupied: false,
+        slots: [{ id: 's1', status: 'idle' }],
+        pendingOrders: 0, waveStatus: null,
+      },
+      {
+        id: 'v3b', name: 'T9-id199', sn: 'id199', label: 'T9-id199',
+        supportedBusinessModes: ['rental', 'takeout'],
+        stopPointUnitPrice: 1100, perDeliveryPrice: 400,
+        activeBusinessMode: null,
+        deviceStatus: 'standby', online: true,
+        batteryPercent: 78, rentable: true, unrentableReason: '',
         rentalOccupied: false,
         slots: [{ id: 's1', status: 'idle' }],
         pendingOrders: 0, waveStatus: null,
@@ -104,7 +126,9 @@ const MOCK = {
     c3: [
       {
         id: 'v5', name: 'T7-id099', sn: 'id099', label: 'T7-id099',
-        operationMode: 'rental', deviceStatus: 'standby', online: true,
+        supportedBusinessModes: ['rental'],
+        stopPointUnitPrice: 800, perDeliveryPrice: null,
+        deviceStatus: 'standby', online: true,
         batteryPercent: 72, rentable: true, unrentableReason: '',
         rentalOccupied: false,
         slots: [{ id: 's1', status: 'idle' }],
@@ -215,12 +239,20 @@ function getMatchRadiusKm() {
   return getMatchRadiusMeters() / 1000;
 }
 
+function vehicleHasRentalMode(v) {
+  if (typeof vehicleSupportsMode === 'function') return vehicleSupportsMode(v, 'rental');
+  if (v.supportedBusinessModes && v.supportedBusinessModes.length) {
+    return v.supportedBusinessModes.indexOf('rental') >= 0;
+  }
+  return v.operationMode === 'rental';
+}
+
 function countRentableVehicles(communityId) {
   if (typeof Store !== 'undefined' && typeof Store.getHomeVehicleList === 'function') {
     return Store.getHomeVehicleList(communityId).rentable.length;
   }
   return (MOCK.vehicles[communityId] || []).filter(function (v) {
-    return v.operationMode === 'rental' && v.rentable;
+    return vehicleHasRentalMode(v) && v.rentable;
   }).length;
 }
 
@@ -359,69 +391,6 @@ function getVehicleDisplayStatus(vehicle) {
   return deviceStatusLabel(normalizeDeviceStatus(vehicle));
 }
 
-function checkModeSwitch(vehicle, targetMode) {
-  const reasons = [];
-  const blocking = {
-    deviceStatus: normalizeDeviceStatus(vehicle),
-    deviceOnline: vehicle.online !== false,
-    gridOccupied: false,
-    fullVehicleOccupied: false,
-    activeRentalOrderNo: null,
-    activeWaveStatus: vehicle.waveStatus || null,
-    activeBOrderCount: 0,
-  };
-
-  if (!MOCK.stationUser.isLeader) reasons.push('仅站点负责人可切换运营模式');
-  if (vehicle.operationMode === targetMode) reasons.push('已是当前模式');
-
-  if (blocking.deviceStatus !== 'standby') {
-    reasons.push('车辆非待命（' + deviceStatusLabel(blocking.deviceStatus) + '），请等待任务结束');
-  }
-
-  if (vehicle.online === false) {
-    reasons.push('设备离线，请恢复在线后再切换');
-    blocking.deviceOnline = false;
-  }
-
-  blocking.gridOccupied = (vehicle.slots || []).some((s) => s.status !== 'idle');
-  if (blocking.gridOccupied) {
-    reasons.push('存在格口占用，请先清空或完成快递任务');
-  }
-
-  if (vehicle.waveStatus && ACTIVE_WAVE_STATUSES.includes(vehicle.waveStatus)) {
-    reasons.push('存在进行中的快递波次，请先结束波次');
-  }
-
-  if (vehicle.pendingOrders > 0 && vehicle.operationMode === 'express') {
-    blocking.activeBOrderCount = vehicle.pendingOrders;
-    reasons.push('存在未完成的快递订单，请先处理');
-  }
-
-  if (typeof Store !== 'undefined') {
-    const rentalOrder = Store.getOrders().find(
-      (o) => o.vehicleId === vehicle.id && ACTIVE_RENTAL_STATUSES.includes(o.status)
-    );
-    if (rentalOrder) {
-      blocking.activeRentalOrderNo = rentalOrder.orderNo;
-      blocking.fullVehicleOccupied = true;
-      reasons.push('存在进行中的租赁订单，请等待订单完成或取消');
-    }
-  }
-
-  if (vehicle.rentalOccupied && !blocking.fullVehicleOccupied) {
-    blocking.fullVehicleOccupied = true;
-    if (vehicle.operationMode === 'rental' && targetMode === 'express') {
-      reasons.push('租赁占用未释放');
-    }
-  }
-
-  return { allowed: reasons.length === 0, reasons, blocking };
-}
-
-function getRentableVehicles(communityId) {
-  return getVehicles(communityId).filter((v) => v.operationMode === 'rental');
-}
-
 function vehicleStatusDot(statusOrVehicle) {
   const code =
     typeof statusOrVehicle === 'string' && DEVICE_STATUS_LABEL[statusOrVehicle]
@@ -435,10 +404,6 @@ function vehicleStatusDot(statusOrVehicle) {
     under_recall: '#ff7875',
   };
   return map[code] || '#999';
-}
-
-function modeLabel(mode) {
-  return mode === 'rental' ? '用户租赁' : '快递配送';
 }
 
 /** C/B 端「我的」默认头像昵称（对齐 B 端站点管理原型） */

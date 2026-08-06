@@ -36,7 +36,7 @@ function initRentalCreateWaypointsPage() {
     stopPoints: getEnabledStopPoints(community.id),
     route: { start: null, waypoints: [], end: null },
     selectedItem: 'express',
-    perStopPrice: getCommunityPerStopPrice(community),
+    perStopPrice: getCommunityPerStopPrice(community, vehicle),
     maxIntermediate: MOCK_V2.maxIntermediateWaypoints,
     routePrefilled: false,
   };
@@ -237,19 +237,25 @@ function openPickStopSheet(state, slot, waypointIdx, insertIdx) {
   var overlay = document.createElement('div');
   overlay.className = 'overlay-sheet';
   var title = slot === 'start' ? '起点' : slot === 'end' ? '终点' : '途径点';
+  var hasStopPoints = state.stopPoints.length > 0;
+  var tabsHtml = hasStopPoints
+    ? '<div class="wp-tabs">' +
+      '<button type="button" class="wp-tab active" data-tab="stop">停靠点</button>' +
+      '<button type="button" class="wp-tab" data-tab="floor">房间</button>' +
+      '</div>'
+    : '';
+  var stopPanelStyle = hasStopPoints ? '' : ' style="display:none"';
+  var floorPanelStyle = hasStopPoints ? ' style="display:none"' : '';
   overlay.innerHTML =
     '<div class="modal-sheet waypoint-sheet" style="max-height:85vh">' +
     '<h3>选择' + title + '</h3>' +
-    '<div class="wp-tabs">' +
-    '<button type="button" class="wp-tab active" data-tab="stop">停靠点</button>' +
-    '<button type="button" class="wp-tab" data-tab="floor">房间</button>' +
-    '</div>' +
-    '<div id="wp-panel-floor" class="wp-panel" style="display:none">' +
+    tabsHtml +
+    '<div id="wp-panel-floor" class="wp-panel"' + floorPanelStyle + '>' +
     '<div class="address-inline-row" style="margin-bottom:10px">' +
     '<div class="address-field"><label class="address-field-label">楼栋/单元</label><select class="form-select form-select-compact" id="wp-building-unit"></select></div>' +
     '<div class="address-field"><label class="address-field-label">房间</label><select class="form-select form-select-compact" id="wp-room"></select></div>' +
     '</div></div>' +
-    '<div id="wp-panel-stop" class="wp-panel">' +
+    '<div id="wp-panel-stop" class="wp-panel"' + stopPanelStyle + '>' +
     '<div id="wp-stop-list" class="wp-flat-list"></div></div>' +
     '<div class="modal-sheet-actions">' +
     '<button type="button" class="sheet-btn sheet-btn-confirm" id="wp-confirm">确认</button>' +
@@ -307,15 +313,17 @@ function openPickStopSheet(state, slot, waypointIdx, insertIdx) {
     }).join('');
   }
 
-  var activeTab = 'stop';
-  overlay.querySelectorAll('.wp-tab').forEach(function (tab) {
-    tab.addEventListener('click', function () {
-      activeTab = tab.getAttribute('data-tab');
-      overlay.querySelectorAll('.wp-tab').forEach(function (t) { t.classList.toggle('active', t === tab); });
-      overlay.querySelector('#wp-panel-floor').style.display = activeTab === 'floor' ? 'block' : 'none';
-      overlay.querySelector('#wp-panel-stop').style.display = activeTab === 'stop' ? 'block' : 'none';
+  var activeTab = hasStopPoints ? 'stop' : 'floor';
+  if (hasStopPoints) {
+    overlay.querySelectorAll('.wp-tab').forEach(function (tab) {
+      tab.addEventListener('click', function () {
+        activeTab = tab.getAttribute('data-tab');
+        overlay.querySelectorAll('.wp-tab').forEach(function (t) { t.classList.toggle('active', t === tab); });
+        overlay.querySelector('#wp-panel-floor').style.display = activeTab === 'floor' ? 'block' : 'none';
+        overlay.querySelector('#wp-panel-stop').style.display = activeTab === 'stop' ? 'block' : 'none';
+      });
     });
-  });
+  }
   if (typeof bindImagePreview === 'function') bindImagePreview(overlay);
 
   function close() { overlay.remove(); }

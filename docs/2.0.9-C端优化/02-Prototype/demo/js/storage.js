@@ -155,7 +155,7 @@ const Store = {
     return getVehicles(communityId).map((v) => this.getVehicleState(v.id) || v);
   },
 
-  /** C 端展示：以 mock 为准，仅根据进行中订单标记占用（不受工作台 localStorage 干扰） */
+  /** C 端展示：支持租赁的车辆；可租性由设备态与占用决定，不再因开通快递而隐藏 */
   getDisplayVehicles(communityId) {
     if (!communityId) return [];
     const activeStatuses = ['pending_pay', 'paying', 'pending_load', 'pending_depart', 'delivering', 'pending_pickup'];
@@ -164,8 +164,10 @@ const Store = {
     );
     const busyIds = new Set(activeOrders.map((o) => o.vehicleId));
     return getVehicles(communityId)
-      .filter((v) => v.operationMode === 'rental' || v.operationMode === 'express')
+      .map((base) => this.getVehicleState(base.id) || base)
+      .filter((base) => typeof vehicleSupportsMode === 'function' && vehicleSupportsMode(base, 'rental'))
       .map((base) => {
+        const ds = normalizeDeviceStatus(base);
         if (busyIds.has(base.id)) {
           const busyOrder = activeOrders.find((o) => o.vehicleId === base.id);
           const deviceStatus =
@@ -175,19 +177,34 @@ const Store = {
           return {
             ...base,
             rentable: false,
-            unrentableReason: base.operationMode === 'rental' ? '使用中' : '快递配送模式',
+            unrentableReason: '使用中',
             deviceStatus,
             rentalOccupied: true,
-            pendingOrders: 0,
+            pendingOrders: base.pendingOrders || 0,
           };
         }
-        if (base.operationMode === 'express') {
+        if (base.online === false) {
           return {
             ...base,
             rentable: false,
-            unrentableReason: '快递配送中',
-            deviceStatus: base.deviceStatus || 'standby',
-            pendingOrders: 0,
+            unrentableReason: '设备离线',
+            deviceStatus: ds,
+            rentalOccupied: false,
+          };
+        }
+        if (ds !== 'standby' || base.rentalOccupied) {
+          const reasonMap = {
+            loading_in_progress: '装货中',
+            departing: '发车中',
+            delivery_in_progress: '配送中',
+            under_recall: '返航中',
+          };
+          return {
+            ...base,
+            rentable: false,
+            unrentableReason: reasonMap[ds] || base.unrentableReason || '暂不可租',
+            deviceStatus: ds,
+            rentalOccupied: !!base.rentalOccupied,
           };
         }
         return {
@@ -196,7 +213,6 @@ const Store = {
           unrentableReason: '',
           deviceStatus: 'standby',
           rentalOccupied: false,
-          pendingOrders: 0,
         };
       });
   },
@@ -232,44 +248,51 @@ const Store = {
 
   /** 演示环境：若本小区无可用租赁车，恢复 mock 默认状态（避免 localStorage 脏数据阻断 Demo） */
   ensureRentableDemoVehicle(communityId) {
-    const baseList = getVehicles(communityId);
-    const rentalBase = baseList.filter((v) => v.operationMode === 'rental');
-    if (!rentalBase.length) return;
+    const baseList = getVehicles(communityId).filter(function (v) {
+      return typeof vehicleSupportsMode === 'function' && vehicleSupportsMode(v, 'rental');
+    });
+    if (!baseList.length) return;
 
     const current = this.getCommunityVehicles(communityId);
-    if (current.some((v) => v.operationMode === 'rental' && v.rentable)) return;
+    if (current.some(function (v) {
+      return vehicleSupportsMode(v, 'rental') && v.rentable;
+    })) return;
 
     const overrides = this.getVehicleOverrides();
     const legitBusy = current.some(
-      (v) =>
-        overrides[v.id] &&
-        v.operationMode === 'rental' &&
-        !v.rentable &&
-        (v.pendingOrders > 0 ||
-          v.deviceStatus === 'loading_in_progress' ||
-          v.deviceStatus === 'delivery_in_progress' ||
-          v.rentalOccupied)
+      function (v) {
+        return (
+          overrides[v.id] &&
+          vehicleSupportsMode(v, 'rental') &&
+          !v.rentable &&
+          (v.pendingOrders > 0 ||
+            v.deviceStatus === 'loading_in_progress' ||
+            v.deviceStatus === 'delivery_in_progress' ||
+            v.rentalOccupied)
+        );
+      }
     );
     if (legitBusy) return;
 
     const all = this.getVehicleOverrides();
-    rentalBase.forEach((base) => {
+    rentalBase.forEach(function (base) {
       delete all[base.id];
     });
     localStorage.setItem(this.KEY_VEHICLES, JSON.stringify(all));
 
     const after = this.getCommunityVehicles(communityId);
-    if (after.some((v) => v.operationMode === 'rental' && v.rentable)) return;
+    if (after.some(function (v) {
+      return vehicleSupportsMode(v, 'rental') && v.rentable;
+    })) return;
 
-    const primary = rentalBase.find((v) => v.rentable) || rentalBase[0];
+    const primary = rentalBase.find(function (v) { return v.rentable; }) || rentalBase[0];
     this.setVehicleState(primary.id, {
-      operationMode: 'rental',
       rentable: true,
       unrentableReason: '',
       deviceStatus: 'standby',
       rentalOccupied: false,
       pendingOrders: 0,
-      slots: (primary.slots || []).map((s) => ({ ...s, status: 'idle' })),
+      slots: (primary.slots || []).map(function (s) { return { ...s, status: 'idle' }; }),
     });
   },
 
@@ -318,7 +341,7 @@ const Store = {
   getHomeVehicleList(communityId) {
     this.ensureHomeVehicleListDemo(communityId);
     const rentalVehicles = this.getDisplayVehicles(communityId).filter(function (v) {
-      return v.operationMode === 'rental';
+      return typeof vehicleSupportsMode === 'function' && vehicleSupportsMode(v, 'rental');
     });
     return {
       rentalVehicles: rentalVehicles,
