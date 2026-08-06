@@ -24,8 +24,49 @@ function showMobileConfirm(options) {
   });
   overlay.querySelector('#sheet-cancel').addEventListener('click', close);
   overlay.querySelector('#sheet-confirm').addEventListener('click', function () {
+    if (options.onConfirm) {
+      var root = overlay.querySelector('.modal-sheet');
+      var result = options.onConfirm(root);
+      if (result === false) return;
+    }
     close();
-    if (options.onConfirm) options.onConfirm();
+  });
+}
+
+/** 底部 Sheet · 自定义 HTML 内容 */
+function showMobileSheet(options) {
+  var overlay = document.createElement('div');
+  overlay.className = 'overlay-sheet';
+  overlay.innerHTML =
+    '<div class="modal-sheet modal-sheet-tall" role="dialog" aria-modal="true">' +
+    '<h3>' + (options.title || '提示') + '</h3>' +
+    '<div class="modal-sheet-body" id="sheet-body"></div>' +
+    '<div class="modal-sheet-actions">' +
+    '<button type="button" class="sheet-btn sheet-btn-confirm" id="sheet-confirm">' +
+    (options.confirmText || '确定') +
+    '</button>' +
+    (options.cancelText === '' ? '' : '<button type="button" class="sheet-btn sheet-btn-cancel" id="sheet-cancel">' + (options.cancelText || '取消') + '</button>') +
+    '</div></div>';
+  document.body.appendChild(overlay);
+  var bodyEl = overlay.querySelector('#sheet-body');
+  if (options.contentHtml) bodyEl.innerHTML = options.contentHtml;
+
+  function close() {
+    overlay.remove();
+  }
+
+  overlay.addEventListener('click', function (e) {
+    if (e.target === overlay) close();
+  });
+  var cancelBtn = overlay.querySelector('#sheet-cancel');
+  if (cancelBtn) cancelBtn.addEventListener('click', close);
+  if (options.onOpen) options.onOpen(bodyEl);
+  overlay.querySelector('#sheet-confirm').addEventListener('click', function () {
+    if (options.onConfirm) {
+      var result = options.onConfirm(bodyEl);
+      if (result === false) return;
+    }
+    close();
   });
 }
 
