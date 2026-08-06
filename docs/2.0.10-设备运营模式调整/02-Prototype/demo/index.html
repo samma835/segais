@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>设备运营模式多选 · Demo</title>
+  <link rel="stylesheet" href="../css/version-nav-admin.css" />
+  <style>
+    .wrap { max-width: 720px; margin: 0 auto; padding: 32px 24px; }
+    h1 { font-size: 20px; margin-bottom: 8px; }
+    .sub { color: #666; font-size: 14px; margin-bottom: 24px; }
+    .sub a { color: #1677ff; text-decoration: none; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+    .link-card { display: block; background: #fff; border-radius: 12px; padding: 16px 20px; text-decoration: none; color: inherit; box-shadow: 0 1px 4px rgba(0,0,0,.06); }
+    .link-card:hover { box-shadow: 0 4px 12px rgba(0,0,0,.1); }
+    .link-card h3 { font-size: 15px; margin-bottom: 6px; color: #1890ff; }
+    .link-card p { font-size: 13px; color: #666; margin: 0; }
+    .tag { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 4px; background: #fff7e6; color: #d46b08; margin-top: 8px; }
+  </style>
+</head>
+<body data-version-nav="demo-hub" data-version-nav-theme="hub">
+  <div class="wrap">
+    <h1>小程序 Demo · 运营模式多选</h1>
+    <p class="sub"><a href="../../docs/PRD-设备运营模式多选.md">PRD</a> · <a href="../index.html">版本导航</a></p>
+
+    <div class="grid">
+      <a class="link-card" href="workbench/vehicles.html">
+        <h3>运营模式设置</h3>
+        <p>负责人可配置；非负责人只读</p>
+        <span class="tag">AC-MODE-7/8</span>
+      </a>
+      <a class="link-card" href="workbench/home-compartment.html">
+        <h3>B 端格口 · 先到先得</h3>
+        <p>仅展示勾选「快递」或「外卖」的车辆</p>
+        <span class="tag">AC-MODE-12</span>
+      </a>
+    </div>
+  </div>
+  <script src="../js/version-nav-config.js"></script>
+  <script src="../js/version-nav.js"></script>
+</body>
+</html>
