@@ -69,7 +69,11 @@ function getItemFromUrl() {
     return null;
   }
 
-  return { id: `${kind}:${filePath}` };
+  return {
+    id: `${kind}:${filePath}`,
+    previewSearch: params.get("previewSearch") || "",
+    previewHash: params.get("previewHash") || "",
+  };
 }
 
 function isChangelogUrl() {
@@ -81,6 +85,14 @@ function updateUrlForItem(item) {
   url.searchParams.delete("view");
   url.searchParams.set("type", item.kind);
   url.searchParams.set("path", item.path);
+  url.searchParams.delete("previewSearch");
+  url.searchParams.delete("previewHash");
+  if (item.previewSearch) {
+    url.searchParams.set("previewSearch", item.previewSearch);
+  }
+  if (item.previewHash) {
+    url.searchParams.set("previewHash", item.previewHash);
+  }
   window.history.pushState({ itemId: item.id }, "", url);
 }
 
@@ -96,6 +108,12 @@ function getItemHref(item) {
   const url = new URL("/", window.location.origin);
   url.searchParams.set("type", item.kind);
   url.searchParams.set("path", item.path);
+  if (item.previewSearch) {
+    url.searchParams.set("previewSearch", item.previewSearch);
+  }
+  if (item.previewHash) {
+    url.searchParams.set("previewHash", item.previewHash);
+  }
   return `${url.pathname}${url.search}`;
 }
 
@@ -137,6 +155,7 @@ async function loadMarkdown(item, requestId) {
   const article = document.createElement("article");
   article.className = "markdown-body";
   article.innerHTML = data.html;
+  enhanceMarkdownLinks(article, item);
   enhanceMarkdownImages(article, item);
   setPreview(article);
   enhanceMarkdownTables(article);
@@ -269,6 +288,82 @@ function startColumnResize(event, table, col) {
   document.body.classList.add("is-column-resizing");
   window.addEventListener("pointermove", resize);
   window.addEventListener("pointerup", stopResize, { once: true });
+}
+
+function getDocumentFormat(filePath) {
+  const cleanPath = filePath.split(/[?#]/)[0].toLowerCase();
+  if (cleanPath.endsWith(".md") || cleanPath.endsWith(".markdown")) {
+    return "markdown";
+  }
+
+  if (cleanPath.endsWith(".html") || cleanPath.endsWith(".htm")) {
+    return "html";
+  }
+
+  return null;
+}
+
+function decodePreviewPath(filePath) {
+  try {
+    return filePath
+      .split("/")
+      .map((part) => decodeURIComponent(part))
+      .join("/");
+  } catch (error) {
+    return filePath;
+  }
+}
+
+function resolveMarkdownDocumentLink(href, markdownPath) {
+  if (!href || /^(?:[a-z][a-z\d+.-]*:|\/\/|#)/i.test(href)) {
+    return null;
+  }
+
+  const markdownDir = markdownPath.split("/").slice(0, -1).join("/");
+  const basePath = markdownDir ? `/preview/docs/${encodePreviewPath(markdownDir)}/` : "/preview/docs/";
+  const resolvedUrl = new URL(href, new URL(basePath, window.location.origin));
+  const previewPrefix = "/preview/docs/";
+
+  if (resolvedUrl.origin !== window.location.origin || !resolvedUrl.pathname.startsWith(previewPrefix)) {
+    return null;
+  }
+
+  const targetPath = decodePreviewPath(resolvedUrl.pathname.slice(previewPrefix.length));
+  const format = getDocumentFormat(targetPath);
+  if (!format) {
+    return null;
+  }
+
+  return {
+    id: `docs:${targetPath}`,
+    name: targetPath.split("/").pop(),
+    type: "file",
+    kind: "docs",
+    format,
+    path: targetPath,
+    previewSearch: resolvedUrl.search,
+    previewHash: resolvedUrl.hash,
+  };
+}
+
+function enhanceMarkdownLinks(root, item) {
+  root.querySelectorAll("a[href]").forEach((link) => {
+    const target = resolveMarkdownDocumentLink(link.getAttribute("href") || "", item.path);
+    if (!target) {
+      return;
+    }
+
+    link.href = getItemHref(target);
+    link.addEventListener("click", (event) => {
+      if (!shouldOpenInPreview(event)) {
+        return;
+      }
+
+      event.preventDefault();
+      const treeItem = findNodeById(currentTree, target.id);
+      openItem({ ...(treeItem || target), previewSearch: target.previewSearch, previewHash: target.previewHash });
+    });
+  });
 }
 
 function resolveMarkdownImageUrl(src, markdownPath) {
@@ -458,7 +553,7 @@ function loadHtml(item, requestId) {
   frame.className = "html-preview";
   frame.title = item.name;
   frame.sandbox = "allow-forms allow-modals allow-popups allow-same-origin allow-scripts";
-  frame.src = `/preview/docs/${encodePreviewPath(item.path)}`;
+  frame.src = `/preview/docs/${encodePreviewPath(item.path)}${item.previewSearch || ""}${item.previewHash || ""}`;
   setPreview(frame);
 }
 
@@ -511,7 +606,7 @@ async function openItemFromUrl({ replaceMissing = false } = {}) {
     return false;
   }
 
-  await openItem(item, { updateUrl: false });
+  await openItem({ ...item, previewSearch: route.previewSearch, previewHash: route.previewHash }, { updateUrl: false });
   return true;
 }
 
