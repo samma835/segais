@@ -16,6 +16,10 @@ const publicRoot = path.join(rootDir, "public");
 const mermaidRoot = path.join(rootDir, "node_modules", "mermaid", "dist");
 const changelogPath = path.join(rootDir, "CHANGELOG.md");
 const authConfigPath = process.env.DOCS_AUTH_CONFIG || path.join(rootDir, "config", "auth.local.json");
+const naturalNameCollator = new Intl.Collator("zh-Hans-CN", {
+  numeric: true,
+  sensitivity: "base",
+});
 let gitBusy = false;
 
 function writeLog(level, message, meta = {}) {
@@ -242,7 +246,7 @@ async function scanDirectory(baseDir, kind, relativePath = "") {
     if (a.isDirectory() !== b.isDirectory()) {
       return a.isDirectory() ? -1 : 1;
     }
-    return a.name.localeCompare(b.name, "zh-Hans-CN");
+    return naturalNameCollator.compare(a.name, b.name);
   });
 
   for (const entry of entries) {
