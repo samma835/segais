@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>停靠点管理</title>
+<link rel="stylesheet" href="https://unpkg.com/element-ui@2.15.13/lib/theme-chalk/index.css">
+<script src="https://code.iconify.design/iconify-icon/1.0.8/iconify-icon.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;background:#f0f2f5}
+#app{min-height:100vh;display:flex}
+.sidebar{width:200px;background:#001529;min-height:100vh;position:fixed;left:0;top:0;z-index:100;display:flex;flex-direction:column}
+.sidebar-logo{height:48px;display:flex;align-items:center;justify-content:center;gap:8px;border-bottom:1px solid rgba(255,255,255,.1)}
+.sidebar-logo-text{font-size:14px;font-weight:600;color:#fff}
+.sidebar-scroll{flex:1;overflow-y:auto;padding:8px 0}
+.group-label{padding:16px 24px 4px;font-size:11px;color:rgba(255,255,255,.35)}
+.menu-item{display:flex;align-items:center;padding:10px 24px;cursor:pointer;font-size:14px;color:rgba(255,255,255,.65);position:relative}
+.menu-item:hover{color:#fff;background:rgba(255,255,255,.06)}
+.menu-item.active{color:#fff;background:rgba(24,144,255,.15)}
+.menu-item.active::before{content:'';position:absolute;left:0;width:3px;height:36px;background:#1890ff}
+.main{margin-left:200px;flex:1;padding:20px 24px}
+.pg-hdr{background:#fff;padding:16px 24px;border-bottom:1px solid #f0f0f0;display:flex;justify-content:space-between;align-items:center;margin:-20px -24px 16px}
+.pg-title{font-size:16px;font-weight:600}
+.pg-sub{font-size:13px;color:#8c8c8c;margin-top:2px}
+.card{background:#fff;border-radius:8px;padding:20px;margin-bottom:16px}
+.tip-bar{background:#e6f7ff;border:1px solid #91d5ff;border-radius:8px;padding:10px 14px;font-size:13px;color:#0958d9;margin-bottom:16px;line-height:1.65}
+.mono{font-family:ui-monospace,Menlo,monospace;font-size:12px}
+.sp-thumb{width:48px;height:36px;object-fit:cover;border-radius:4px;background:#f5f5f5}
+.sp-no-img{font-size:11px;color:#bbb}
+.sp-upload-wrap{line-height:1.5}
+.sp-upload-preview{display:flex;align-items:flex-end;gap:12px}
+.sp-upload-preview img{width:120px;height:90px;object-fit:cover;border-radius:6px;border:1px solid #f0f0f0;background:#fafafa}
+.sp-upload-tip{font-size:12px;color:#999;margin-top:8px}
+</style>
+</head>
+<body>
+<div id="app">
+<div class="sidebar">
+<div class="sidebar-logo"><iconify-icon icon="ant-design:environment-outlined" style="color:#fff;font-size:18px"></iconify-icon><span class="sidebar-logo-text">无人车管理平台</span></div>
+<div class="sidebar-scroll">
+<div class="group-label">站点管理</div>
+<div class="menu-item" onclick="location.href='../../../站点管理-20260407/02-Prototype/站点列表.html'">无人车站点</div>
+<div class="menu-item active">停靠点管理</div>
+</div>
+</div>
+<div class="main">
+<div class="pg-hdr">
+<div>
+<div class="pg-title">停靠点管理</div>
+<div class="pg-sub">维护小区地面停靠点位；支持图片；编号为三方对接主键</div>
+</div>
+<div style="display:flex;gap:8px">
+<el-button size="small" @click="load"><iconify-icon icon="ant-design:reload-outlined"></iconify-icon> 刷新</el-button>
+<el-button size="small" type="warning" @click="doSync" :disabled="!s.communityId"><iconify-icon icon="ant-design:cloud-download-outlined"></iconify-icon> 拉取同步</el-button>
+<el-button size="small" type="primary" @click="openCreate"><iconify-icon icon="ant-design:plus-outlined"></iconify-icon> 手动新增</el-button>
+</div>
+</div>
+
+<div class="tip-bar">
+<strong>规则：</strong>拉取同步<strong>仅新增</strong>本地不存在的编号；新增默认<strong>启用</strong>且无图片；图片仅人工<strong>上传</strong>维护；编辑时<strong>编号不可改</strong>；<strong>禁用</strong>后 C 端不可选。
+</div>
+
+<div class="card" style="padding:16px 20px">
+<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">
+<div style="display:flex;align-items:center;gap:6px"><label style="font-size:13px;color:#666">所属小区</label>
+<el-select v-model="s.communityId" placeholder="请选择" style="width:160px" size="small" clearable filterable>
+<el-option v-for="c in communities" :key="c.id" :label="c.name" :value="c.id"></el-option>
+</el-select></div>
+<div style="display:flex;align-items:center;gap:6px"><label style="font-size:13px;color:#666">点位名称</label>
+<el-input v-model="s.name" placeholder="模糊" style="width:140px" size="small" clearable></el-input></div>
+<div style="display:flex;align-items:center;gap:6px"><label style="font-size:13px;color:#666">编号</label>
+<el-input v-model="s.code" placeholder="精确" style="width:140px" size="small" clearable></el-input></div>
+<div style="display:flex;align-items:center;gap:6px"><label style="font-size:13px;color:#666">状态</label>
+<el-select v-model="s.enabled" placeholder="全部" style="width:100px" size="small" clearable>
+<el-option label="全部" :value="null"></el-option>
+<el-option label="启用" :value="true"></el-option>
+<el-option label="禁用" :value="false"></el-option>
+</el-select></div>
+<el-button type="primary" size="small" @click="cur=1">搜索</el-button>
+<el-button size="small" @click="resetSearch">重置</el-button>
+</div>
+</div>
+
+<div class="card">
+<div style="font-size:13px;color:#666;margin-bottom:12px">符合条件：<strong>{{ filtered.length }}</strong> 条</div>
+<el-table :data="paged" size="small" style="width:100%">
+<el-table-column type="index" width="48" label="序"></el-table-column>
+<el-table-column label="图片" width="72" align="center">
+<template slot-scope="{row}">
+<img v-if="row.imageUrl" :src="row.imageUrl" class="sp-thumb" alt="" />
+<span v-else class="sp-no-img">无图</span>
+</template>
+</el-table-column>
+<el-table-column prop="code" label="编号" width="120"><template slot-scope="{row}"><span class="mono">{{ row.code }}</span></template></el-table-column>
+<el-table-column prop="name" label="名称" min-width="120"></el-table-column>
+<el-table-column prop="communityName" label="所属小区" width="120"></el-table-column>
+<el-table-column prop="description" label="描述" min-width="120" show-overflow-tooltip></el-table-column>
+<el-table-column label="来源" width="80" align="center">
+<template slot-scope="{row}"><el-tag size="mini" :type="row.source==='synced'?'':'info'">{{ row.source==='synced'?'同步':'手动' }}</el-tag></template>
+</el-table-column>
+<el-table-column label="状态" width="80" align="center">
+<template slot-scope="{row}"><el-tag size="mini" :type="row.enabled?'success':'info'">{{ row.enabled?'启用':'禁用' }}</el-tag></template>
+</el-table-column>
+<el-table-column prop="updatedAt" label="更新时间" width="160"></el-table-column>
+<el-table-column label="操作" width="140" fixed="right">
+<template slot-scope="{row}">
+<el-button type="text" size="small" @click="openEdit(row)">编辑</el-button>
+<el-button type="text" size="small" @click="toggleEnabled(row)">{{ row.enabled?'禁用':'启用' }}</el-button>
+</template>
+</el-table-column>
+</el-table>
+<el-pagination style="margin-top:16px;text-align:right" layout="total, prev, pager, next" :total="filtered.length" :page-size="pageSize" :current-page.sync="cur"></el-pagination>
+</div>
+</div>
+
+<el-dialog :title="form.id?'编辑停靠点':'新增停靠点'" :visible.sync="dlgVisible" width="520px" @closed="resetForm">
+<el-form :model="form" label-width="100px" size="small">
+<el-form-item label="编号" required>
+<el-input v-model="form.code" :disabled="!!form.id" placeholder="三方对接编号" maxlength="32"></el-input>
+<div style="font-size:12px;color:#999;margin-top:4px" v-if="form.id">编号创建后不可修改</div>
+</el-form-item>
+<el-form-item label="名称" required><el-input v-model="form.name" maxlength="50"></el-input></el-form-item>
+<el-form-item label="所属小区" required>
+<el-select v-model="form.communityId" style="width:100%" filterable :disabled="!!form.id">
+<el-option v-for="c in communities" :key="c.id" :label="c.name" :value="c.id"></el-option>
+</el-select>
+</el-form-item>
+<el-form-item label="停靠点图片">
+<div class="sp-upload-wrap">
+<div v-if="form.imageUrl" class="sp-upload-preview">
+<img :src="form.imageUrl" alt="预览" />
+<el-button type="text" size="small" @click="removeImage">移除图片</el-button>
+</div>
+<template v-else>
+<input ref="imageFileInput" type="file" accept="image/jpeg,image/png,image/webp" style="display:none" @change="onImageFileSelected" />
+<el-button size="small" type="primary" plain @click="pickImageFile"><iconify-icon icon="ant-design:upload-outlined"></iconify-icon> 上传图片</el-button>
+</template>
+<div class="sp-upload-tip">支持 jpg / png / webp，单张不超过 2MB。研发环境对接 OSS 后返回 URL；Demo 暂存本地 Base64。</div>
+</div>
+</el-form-item>
+<el-form-item label="坐标 JSON"><el-input type="textarea" v-model="form.coordinates" :rows="3" placeholder='{"lat":30.27,"lng":120.15}'></el-input></el-form-item>
+<el-form-item label="描述"><el-input type="textarea" v-model="form.description" :rows="2" maxlength="200"></el-input></el-form-item>
+<el-form-item label="启用"><el-switch v-model="form.enabled"></el-switch></el-form-item>
+</el-form>
+<span slot="footer"><el-button size="small" @click="dlgVisible=false">取消</el-button><el-button size="small" type="primary" @click="saveForm">保存</el-button></span>
+</el-dialog>
+</div>
+
+<script src="https://unpkg.com/vue@2.7.14/dist/vue.min.js"></script>
+<script src="https://unpkg.com/element-ui@2.15.13/lib/index.js"></script>
+<script src="../demo/js/stop-points-store.js?v=20260708d"></script>
+<script src="js/admin-stop-points.js?v=20260708d"></script>
+</body>
+</html>

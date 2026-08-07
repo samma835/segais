@@ -26,10 +26,7 @@ var STOP_ROLE_LABELS = {
   end: '终点',
 };
 
-function getCommunityPerStopPrice(community, vehicle) {
-  if (vehicle && typeof getVehicleStopPointUnitPrice === 'function') {
-    return getVehicleStopPointUnitPrice(vehicle);
-  }
+function getCommunityPerStopPrice(community) {
   if (!community) return 100;
   if (community.perStopPrice != null) return community.perStopPrice;
   return community.perUsePrice || 100;
