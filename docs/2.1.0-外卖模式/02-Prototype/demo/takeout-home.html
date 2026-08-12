@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
+  <title>我要取外卖</title>
+  <link rel="stylesheet" href="css/common.css" />
+  <link rel="stylesheet" href="css/rental-theme.css" />
+  <link rel="stylesheet" href="css/takeout-theme.css" />
+  <link rel="stylesheet" href="css/takeout-home.css" />
+  <script src="https://cdn.jsdelivr.net/npm/iconify-icon@2/dist/iconify-icon.min.js"></script>
+</head>
+<body data-demo-nav="takeout-home" data-require-community="1" data-seed-community="1">
+  <div class="app-layout">
+    <main class="demo-main">
+      <div class="phone-shell">
+        <div class="page takeout-home-page no-tab" data-require-community="1">
+
+          <div class="takeout-home-header-wrap">
+            <div class="takeout-home-hero-bg" aria-hidden="true">
+              <div class="takeout-home-hero-bg-gradient"></div>
+              <img class="takeout-home-hero-bg-scene" src="assets/rental-home/images/294c05194d546473d6d298e4d576a8fd.png" alt="" />
+              <div class="takeout-home-hero-bg-left-fade"></div>
+            </div>
+
+            <div class="nav-bar fresh takeout-home-nav">
+              <a href="home.html" class="nav-back">‹</a>
+              <span class="nav-title">我要取外卖</span>
+            </div>
+
+            <section class="takeout-home-hero">
+              <div class="takeout-home-hero-copy">
+                <h1 class="takeout-home-hero-title" id="takeout-hero-title">外卖送到家，不用下楼取</h1>
+                <p class="takeout-home-hero-desc" id="takeout-hero-desc">无需接触外卖员，无人车直送房间门口，安全省心</p>
+              </div>
+            </section>
+          </div>
+
+          <div class="takeout-home-panel">
+            <section class="takeout-home-flow">
+              <div class="takeout-flow-rail" aria-hidden="true">
+                <img src="assets/rental-home/icons/svg_cb623b9c.svg" alt="" />
+              </div>
+              <div class="takeout-flow-cards">
+                <article class="takeout-flow-card">
+                  <div class="takeout-flow-card-text">
+                    <h3 class="takeout-flow-card-title">下单支付</h3>
+                    <p class="takeout-flow-card-desc" id="takeout-step1-desc">选择送达房间并支付</p>
+                  </div>
+                  <img class="takeout-flow-card-icon" src="assets/rental-home/icons/svg_607bc9cf.svg" alt="" />
+                </article>
+                <article class="takeout-flow-card">
+                  <div class="takeout-flow-card-text">
+                    <h3 class="takeout-flow-card-title">骑手装货</h3>
+                    <p class="takeout-flow-card-desc" id="takeout-step2-desc">将开门码备注给外卖员，扫码装货发车</p>
+                  </div>
+                  <img class="takeout-flow-card-icon" src="assets/rental-home/icons/svg_bc8844e6.svg" alt="" />
+                </article>
+                <article class="takeout-flow-card takeout-flow-card-tall">
+                  <div class="takeout-flow-card-text">
+                    <h3 class="takeout-flow-card-title">送达取货</h3>
+                    <p class="takeout-flow-card-desc" id="takeout-step3-desc">无人车送至房间门口，到站扫码开门取走外卖</p>
+                  </div>
+                  <img class="takeout-flow-card-icon" src="assets/rental-home/icons/svg_ddf36abc.svg" alt="" />
+                </article>
+              </div>
+            </section>
+
+            <section class="takeout-home-pricing">
+              <div class="takeout-pricing-item">
+                <span class="takeout-pricing-icon takeout-pricing-icon-price" aria-hidden="true">
+                  <img src="assets/rental-home/icons/svg_ef2a6043.svg" alt="" />
+                  <img class="takeout-pricing-icon-inner" src="assets/rental-home/icons/svg_c21927ae.svg" alt="" />
+                </span>
+                <span id="takeout-tag-price">按单计费</span>
+              </div>
+              <div class="takeout-pricing-item">
+                <img class="takeout-pricing-icon" src="assets/rental-home/icons/svg_341eda7b.svg" alt="" />
+                <span id="takeout-tag-code">开门码装货取货</span>
+              </div>
+              <div class="takeout-pricing-item">
+                <img class="takeout-pricing-icon" src="assets/rental-home/icons/svg_971a2388.svg" alt="" />
+                <span id="takeout-tag-room">送达房间门口</span>
+              </div>
+            </section>
+          </div>
+
+          <div class="demo-tip-bar" id="takeout-tip" style="display:none"></div>
+
+          <section class="vehicle-section takeout-vehicle-section">
+            <div class="vehicle-section-title takeout-vehicle-section-title">
+              <span>本小区可下单车辆</span>
+              <small id="vehicle-count"></small>
+            </div>
+            <div id="vehicle-list"></div>
+          </section>
+
+        </div>
+      </div>
+    </main>
+  </div>
+  <script src="js/icons.js"></script>
+  <script src="js/mock-data.js"></script>
+  <script src="js/business-modes.js"></script>
+  <script src="js/order-rules.js"></script>
+  <script src="js/stop-points-store.js"></script>
+  <script src="js/takeout-utils.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="../js/version-nav-config.js"></script>
+  <script src="../js/version-nav.js"></script>
+  <script src="js/demo-boot.js"></script>
+  <script src="js/demo-nav.js"></script>
+  <script src="js/takeout-home-page.js"></script>
+</body>
+</html>

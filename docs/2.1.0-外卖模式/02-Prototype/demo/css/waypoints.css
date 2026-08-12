@@ -1,0 +1,105 @@
+.steps-3 .step { font-size: 11px; }
+.detail-status-card { padding-top: 12px; margin-bottom: 10px; }
+.detail-status-card .steps { padding-bottom: 12px; }
+.detail-status-card .status-hero-row { margin: 0; padding: 0; background: none; box-shadow: none; }
+.detail-status-card .detail-notice-bar { margin-top: 12px; margin-bottom: 0; }
+.detail-status-card.status-muted .status-hero-row h2 { color: var(--sub); }
+.detail-toast {
+  position: fixed; left: 50%; bottom: 100px; transform: translateX(-50%);
+  background: rgba(0,0,0,.78); color: #fff; font-size: 12px; padding: 10px 14px;
+  border-radius: 8px; z-index: 9999; max-width: 90%; text-align: center; line-height: 1.45;
+}
+.waypoint-sheet .wp-tabs{display:flex;gap:8px;margin-bottom:12px}
+.waypoint-sheet .wp-tab{flex:1;padding:8px;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:13px;cursor:pointer}
+.waypoint-sheet .wp-tab.active{border-color:var(--mint);color:var(--mint);background:#f0fdf9}
+.wp-flat-list{max-height:200px;overflow-y:auto}
+.wp-flat-item{display:flex;align-items:flex-start;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);cursor:pointer;font-size:14px}
+.waypoint-timeline{margin:0;padding:0;list-style:none}
+.waypoint-timeline li{display:flex;flex-direction:column;gap:0;padding:12px 0;border-bottom:1px solid var(--line);font-size:13px}
+.waypoint-timeline li .wtl-row{display:flex;gap:10px;align-items:flex-start;width:100%}
+.waypoint-timeline li.wtl-current{background:#f0fdf9;margin:0 -12px;padding:12px;border-radius:8px;border-bottom-color:transparent}
+.waypoint-timeline li.wtl-has-countdown .stay-countdown-hero{width:100%;margin-top:10px;box-sizing:border-box}
+.wtl-dot{width:10px;height:10px;border-radius:50%;margin-top:6px;flex-shrink:0;background:#d9d9d9}
+.waypoint-timeline li.completed .wtl-dot{background:var(--mint)}
+.waypoint-timeline li.waiting .wtl-dot{background:#fa8c16;box-shadow:0 0 0 3px rgba(250,140,22,.22)}
+.waypoint-timeline li.in_transit .wtl-dot{background:#1890ff;box-shadow:0 0 0 3px rgba(24,144,255,.18)}
+.waypoint-timeline li.pending .wtl-dot{background:#d9d9d9}
+.waypoint-timeline li.skipped .wtl-dot{background:#f0f0f0}
+.wtl-main{flex:1;min-width:0}
+.wtl-title{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:4px}
+.wtl-badge{display:inline-block;font-size:11px;padding:2px 8px;border-radius:10px;font-weight:600;line-height:1.4;white-space:nowrap}
+.wtl-badge-pending{background:#f5f5f5;color:#8c8c8c;border:1px solid #e8e8e8}
+.wtl-badge-in_transit{background:#e6f7ff;color:#096dd9;border:1px solid #91d5ff}
+.wtl-badge-waiting{background:#fff7e6;color:#d46b08;border:1px solid #ffd591}
+.wtl-badge-completed{background:#f6ffed;color:#389e0d;border:1px solid #b7eb8f}
+.wtl-badge-skipped{background:#fafafa;color:#bfbfbf;border:1px solid #f0f0f0;text-decoration:line-through}
+.wtl-name{font-size:14px;font-weight:600;color:var(--text)}
+.wtl-meta{font-size:12px;color:var(--sub);line-height:1.55}
+.wtl-thumb{width:40px;height:40px;border-radius:6px;object-fit:cover;margin-right:8px;vertical-align:middle}
+.route-hint{font-size:12px;color:var(--sub);line-height:1.55;margin:-4px 0 12px}
+/* 高德式路线规划（列表 + 右侧操作栏） */
+.amap-route-card{display:flex;align-items:stretch;gap:8px;background:#fff;border-radius:8px}
+.amap-route-list{flex:1;min-width:0;position:relative;padding:2px 0}
+.amap-route-list::before{
+  content:'';position:absolute;left:5px;top:22px;bottom:22px;width:1px;background:#e8e8e8;z-index:0;
+}
+.amap-stop-row{
+  display:flex;align-items:center;gap:12px;padding:13px 0;cursor:pointer;position:relative;z-index:1;
+}
+.amap-stop-row .amap-dot{flex-shrink:0;margin-top:0}
+.amap-dot{width:10px;height:10px;border-radius:50%;background:#fff;z-index:1}
+.amap-dot-start{background:#31c27c;box-shadow:0 0 0 2px rgba(49,194,124,.2)}
+.amap-dot-waypoint{background:#1890ff;width:8px;height:8px}
+.amap-dot-end{background:#f54545;box-shadow:0 0 0 2px rgba(245,69,69,.18)}
+.amap-stop-name{
+  flex:1;min-width:0;display:flex;align-items:center;gap:8px;font-size:16px;color:#333;line-height:1.35;
+}
+.amap-stop-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.amap-stop-name.is-empty .amap-stop-text{color:#bbb}
+.amap-row-remove{
+  flex-shrink:0;width:28px;height:28px;border:none;background:transparent;color:#ccc;
+  display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;
+}
+.amap-route-actions{
+  flex-shrink:0;display:flex;flex-direction:column;justify-content:center;align-items:center;
+  gap:20px;padding:0 2px 0 8px;border-left:1px solid #f5f5f5;min-width:40px;
+}
+.amap-action-btn{
+  width:36px;height:36px;border:none;background:transparent;color:#333;
+  display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;
+}
+.amap-action-btn:active{opacity:.55}
+.amap-action-placeholder{width:36px;height:36px;flex-shrink:0}
+.route-stop-thumb{width:32px;height:32px;border-radius:4px;object-fit:cover;flex-shrink:0}
+.wp-stop-pick-img{width:48px;height:48px;border-radius:6px;object-fit:cover;flex-shrink:0}
+.wp-stop-pick-ph{width:48px;height:48px;border-radius:6px;background:#f5f5f5;display:flex;align-items:center;justify-content:center;font-size:11px;color:#bbb;flex-shrink:0}
+.wp-stop-pick-item{align-items:center!important}
+.img-previewable{cursor:pointer}
+.img-preview-overlay{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center}
+.img-preview-backdrop{position:absolute;inset:0;background:rgba(0,0,0,.82)}
+.img-preview-body{position:relative;z-index:1;max-width:92vw;max-height:82vh;padding:12px}
+.img-preview-img{max-width:100%;max-height:82vh;display:block;border-radius:8px;box-shadow:0 8px 32px rgba(0,0,0,.35)}
+.img-preview-close{
+  position:absolute;top:16px;right:16px;z-index:2;width:36px;height:36px;border:none;border-radius:50%;
+  background:rgba(255,255,255,.18);color:#fff;font-size:24px;line-height:1;cursor:pointer;
+}
+.stay-countdown{color:#d46b08;font-weight:600}
+/* 当前停靠点停留倒计时（详情页） */
+.stay-countdown-hero{
+  padding:12px 14px;border-radius:10px;
+  background:linear-gradient(135deg,#fff7e6 0%,#ffe7ba 100%);
+  border:1px solid #ffd591;
+}
+.stay-countdown-hero.is-urgent{
+  background:linear-gradient(135deg,#fff1f0 0%,#ffccc7 100%);
+  border-color:#ffa39e;
+  animation:stay-pulse 1.2s ease-in-out infinite;
+}
+@keyframes stay-pulse{0%,100%{box-shadow:0 0 0 0 rgba(245,34,45,.15)}50%{box-shadow:0 0 0 6px rgba(245,34,45,.08)}}
+.stay-cd-row{display:flex;align-items:baseline;justify-content:center;gap:10px;flex-wrap:wrap}
+.stay-countdown-hero .stay-cd-label{font-size:14px;color:#ad6800;font-weight:600;white-space:nowrap}
+.stay-countdown-hero.is-urgent .stay-cd-label{color:#cf1322}
+.stay-countdown-hero .stay-cd-time{font-size:28px;font-weight:700;color:#d46b08;letter-spacing:1px;font-variant-numeric:tabular-nums;line-height:1}
+.stay-countdown-hero.is-urgent .stay-cd-time{color:#f5222d}
+.stay-countdown-hero .stay-cd-tip{font-size:11px;color:#8c8c8c;margin-top:6px;line-height:1.45;text-align:center}
+.waypoint-tag{display:inline-block;font-size:10px;padding:1px 6px;border-radius:4px;background:#e8f8f4;color:var(--mint);margin-right:6px}

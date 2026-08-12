@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>C端外卖场景 · 原型导航</title>
+  <link rel="stylesheet" href="css/version-nav-admin.css" />
+  <style>
+    .wrap { max-width: 720px; margin: 0 auto; padding: 32px 24px; }
+    h1 { font-size: 22px; }
+    .sub { color: #666; font-size: 14px; margin-bottom: 24px; }
+    .grid { display: grid; gap: 12px; }
+    a.card { display: block; background: #fff; border-radius: 10px; padding: 16px 18px; text-decoration: none; color: inherit; border: 1px solid #f0f0f0; }
+    a.card h3 { color: #1677ff; font-size: 15px; margin: 0 0 6px; }
+    a.card p { margin: 0; font-size: 13px; color: #666; }
+    .section-title { font-weight: 600; margin: 20px 0 10px; }
+    .tag { font-size: 11px; background: #fff7e6; color: #d46b08; padding: 2px 8px; border-radius: 4px; }
+  </style>
+</head>
+<body data-version-nav="version-index" data-version-nav-theme="hub">
+  <div class="wrap">
+    <h1>C 端外卖场景 · 原型</h1>
+    <p class="sub">
+      版本 <code>C端外卖场景-20260806</code> ·
+      <a href="../01-PRD/PRD-C端外卖场景.md">PRD</a> ·
+      <a href="../01-PRD/接口契约-C端外卖场景.md">接口契约</a> ·
+      <a href="../04-Test/测试用例-C端外卖场景.md">测试用例</a> ·
+      <a href="../01-PRD/研发移交映射.md">研发移交映射</a> ·
+      <a href="../../index.html">返回全库导航</a>
+    </p>
+    <div class="section-title">推荐审核路径</div>
+    <div class="grid">
+      <a class="card" href="demo/home.html?seed=1"><h3>1. 首页 · 双入口</h3><p>我要取外卖 / 我要租车</p><span class="tag">起点</span></a>
+      <a class="card" href="demo/takeout-home.html"><h3>2. 外卖车辆列表</h3><p>越凡车 · 单次配送价</p></a>
+      <a class="card" href="demo/takeout-create.html?vehicleId=v6"><h3>3. 外卖下单</h3><p>仅选配送房间</p></a>
+      <a class="card" href="demo/takeout-detail.html?status=pending_load"><h3>4. 订单详情 · 待装货</h3><p>开门码 + 复制给骑手文案</p></a>
+      <a class="card" href="demo/vehicle-load.html?sn=YF001"><h3>5. 扫码装货</h3><p>输码开门 → 关门发车</p></a>
+      <a class="card" href="demo/takeout-detail.html?status=pending_pickup"><h3>6. 订单详情 · 待取货</h3><p>开门取件</p></a>
+      <a class="card" href="demo/orders.html"><h3>7. 订单 Tab</h3><p>全部 / 外卖</p></a>
+      <a class="card" href="admin/C端订单.html"><h3>8. 后台 · C 端订单</h3><p>订单模式：外卖 / 快递 / 用户租赁</p></a>
+      <a class="card" href="admin/设备列表.html"><h3>9. 后台 · 模式设置</h3><p>外卖模式 + 放置点（停靠点必选）</p></a>
+    </div>
+  </div>
+  <script src="js/version-nav-config.js"></script>
+  <script src="js/version-nav.js"></script>
+</body>
+</html>
