@@ -5,6 +5,7 @@ const path = require("path");
 const { spawn } = require("child_process");
 const express = require("express");
 const MarkdownIt = require("markdown-it");
+const Database = require("better-sqlite3");
 
 const app = express();
 const port = Number(process.env.PORT || 9002);
@@ -16,6 +17,10 @@ const publicRoot = path.join(rootDir, "public");
 const mermaidRoot = path.join(rootDir, "node_modules", "mermaid", "dist");
 const changelogPath = path.join(rootDir, "CHANGELOG.md");
 const authConfigPath = process.env.DOCS_AUTH_CONFIG || path.join(rootDir, "config", "auth.local.json");
+const dataDir = path.join(rootDir, "data");
+const commentsDbPath = path.join(dataDir, "comments.sqlite");
+const maxSelectedTextLength = 4000;
+const maxCommentContentLength = 4000;
 const naturalNameCollator = new Intl.Collator("zh-Hans-CN", {
   numeric: true,
   sensitivity: "base",
@@ -286,6 +291,97 @@ async function scanDirectory(baseDir, kind, relativePath = "") {
 
 async function ensureContentDirs() {
   await fsp.mkdir(docsRoot, { recursive: true });
+}
+
+function initCommentsDatabase() {
+  fs.mkdirSync(dataDir, { recursive: true });
+  const db = new Database(commentsDbPath);
+  db.pragma("journal_mode = WAL");
+  db.pragma("foreign_keys = ON");
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS comments (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      document_path TEXT NOT NULL,
+      selected_text TEXT NOT NULL,
+      content TEXT NOT NULL,
+      author TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_comments_path_created
+      ON comments(document_path, created_at);
+  `);
+  return db;
+}
+
+const commentsDb = initCommentsDatabase();
+
+const commentsStmt = {
+  listByPath: commentsDb.prepare(
+    `SELECT id, document_path AS documentPath, selected_text AS selectedText,
+            content, author, created_at AS createdAt, updated_at AS updatedAt
+       FROM comments
+       WHERE document_path = ?
+       ORDER BY created_at ASC, id ASC`
+  ),
+  findById: commentsDb.prepare(
+    `SELECT id, document_path AS documentPath, selected_text AS selectedText,
+            content, author, created_at AS createdAt, updated_at AS updatedAt
+       FROM comments
+       WHERE id = ?`
+  ),
+  insert: commentsDb.prepare(
+    `INSERT INTO comments (document_path, selected_text, content, author, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?)`
+  ),
+  updateContent: commentsDb.prepare(
+    `UPDATE comments SET content = ?, updated_at = ? WHERE id = ?`
+  ),
+  deleteById: commentsDb.prepare(`DELETE FROM comments WHERE id = ?`),
+};
+
+function serializeComment(row, username = "") {
+  return {
+    id: Number(row.id),
+    documentPath: row.documentPath,
+    selectedText: row.selectedText,
+    content: row.content,
+    author: row.author,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+    canEdit: Boolean(username) && row.author === username,
+  };
+}
+
+function normalizeCommentDocPath(raw) {
+  if (typeof raw !== "string" || !raw) {
+    const error = new Error("Invalid path.");
+    error.status = 400;
+    throw error;
+  }
+  if (!isMarkdownFile(raw) && !isHtmlFile(raw)) {
+    const error = new Error("Only Markdown or HTML files under docs can be commented on.");
+    error.status = 400;
+    throw error;
+  }
+  ensureInside(docsRoot, raw);
+  return raw.replace(/^[/\\]+/, "");
+}
+
+function readStringBodyField(body, field, maxLength, { allowEmpty = false, trim = true } = {}) {
+  const raw = body == null ? "" : body[field];
+  const value = trim ? String(raw || "").trim() : String(raw || "");
+  if (!value && !allowEmpty) {
+    const error = new Error(`${field} is required.`);
+    error.status = 400;
+    throw error;
+  }
+  if (value.length > maxLength) {
+    const error = new Error(`${field} is too long.`);
+    error.status = 400;
+    throw error;
+  }
+  return value;
 }
 
 function asyncHandler(handler) {
@@ -648,6 +744,7 @@ function requireAuth(req, res, next) {
   next();
 }
 
+app.use(express.json({ limit: "64kb" }));
 app.use(express.urlencoded({ extended: false }));
 app.use(requestLogger);
 app.use("/assets", express.static(publicRoot, { index: false }));
@@ -784,6 +881,97 @@ app.get(
       html: md.render(source),
     });
     logInfo("markdown_preview_loaded", { path: relativePath });
+  })
+);
+
+app.get(
+  "/api/comments",
+  asyncHandler(async (req, res) => {
+    const documentPath = normalizeCommentDocPath(req.query.path);
+    const rows = commentsStmt.listByPath.all(documentPath);
+    logInfo("comments_listed", { documentPath, count: rows.length });
+    res.json({
+      documentPath,
+      comments: rows.map((row) => serializeComment(row, req.user.username)),
+    });
+  })
+);
+
+app.post(
+  "/api/comments",
+  asyncHandler(async (req, res) => {
+    const body = req.body || {};
+    const documentPath = normalizeCommentDocPath(body.documentPath);
+    const selectedText = readStringBodyField(body, "selectedText", maxSelectedTextLength);
+    const content = readStringBodyField(body, "content", maxCommentContentLength);
+    const now = new Date().toISOString();
+
+    const result = commentsStmt.insert.run(
+      documentPath,
+      selectedText,
+      content,
+      req.user.username,
+      now,
+      now
+    );
+    const row = commentsStmt.findById.get(result.lastInsertRowid);
+    logInfo("comment_created", {
+      id: row.id,
+      documentPath,
+      author: req.user.username,
+    });
+    res.status(201).json(serializeComment(row, req.user.username));
+  })
+);
+
+function parseCommentId(raw) {
+  const id = Number(raw);
+  if (!Number.isInteger(id) || id <= 0) {
+    const error = new Error("Invalid comment id.");
+    error.status = 400;
+    throw error;
+  }
+  return id;
+}
+
+app.patch(
+  "/api/comments/:id",
+  asyncHandler(async (req, res) => {
+    const id = parseCommentId(req.params.id);
+    const existing = commentsStmt.findById.get(id);
+    if (!existing) {
+      res.status(404).json({ error: "Comment not found." });
+      return;
+    }
+    if (existing.author !== req.user.username) {
+      res.status(403).json({ error: "You can only edit your own comments." });
+      return;
+    }
+    const content = readStringBodyField((req.body || {}), "content", maxCommentContentLength);
+    const now = new Date().toISOString();
+    commentsStmt.updateContent.run(content, now, id);
+    const row = commentsStmt.findById.get(id);
+    logInfo("comment_updated", { id, author: req.user.username });
+    res.json(serializeComment(row, req.user.username));
+  })
+);
+
+app.delete(
+  "/api/comments/:id",
+  asyncHandler(async (req, res) => {
+    const id = parseCommentId(req.params.id);
+    const existing = commentsStmt.findById.get(id);
+    if (!existing) {
+      res.status(404).json({ error: "Comment not found." });
+      return;
+    }
+    if (existing.author !== req.user.username) {
+      res.status(403).json({ error: "You can only delete your own comments." });
+      return;
+    }
+    commentsStmt.deleteById.run(id);
+    logInfo("comment_deleted", { id, author: req.user.username });
+    res.json({ ok: true });
   })
 );
 

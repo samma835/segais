@@ -17,6 +17,9 @@ let activeItem = null;
 let currentTree = [];
 let previewRequestId = 0;
 let imageViewer = null;
+let currentUser = null;
+let currentComments = [];
+let commentUI = null;
 
 mermaid.initialize({
   startOnLoad: false,
@@ -159,6 +162,7 @@ async function loadMarkdown(item, requestId) {
   enhanceMarkdownImages(article, item);
   setPreview(article);
   enhanceMarkdownTables(article);
+  bindCommentSelection(article);
 
   const diagrams = article.querySelectorAll(".mermaid");
   if (diagrams.length > 0) {
@@ -169,6 +173,10 @@ async function loadMarkdown(item, requestId) {
         throw error;
       }
     }
+  }
+
+  if (isCurrentPreview(requestId)) {
+    await loadCommentsForActiveItem();
   }
 }
 
@@ -202,6 +210,7 @@ async function openChangelog({ updateUrl = true } = {}) {
     article.innerHTML = data.html;
     setPreview(article);
     enhanceMarkdownTables(article);
+    clearCommentsPanel();
   } catch (error) {
     if (isCurrentPreview(requestId)) {
       console.error("Changelog load failed:", error);
@@ -555,6 +564,7 @@ function loadHtml(item, requestId) {
   frame.sandbox = "allow-forms allow-modals allow-popups allow-same-origin allow-scripts";
   frame.src = `/preview/docs/${encodePreviewPath(item.path)}${item.previewSearch || ""}${item.previewHash || ""}`;
   setPreview(frame);
+  clearCommentsPanel();
 }
 
 async function openItem(item, { updateUrl = true } = {}) {
@@ -839,6 +849,500 @@ function bindResizer() {
   });
 }
 
+async function loadCommentsForActiveItem() {
+  if (!activeItem || activeItem.format !== "markdown") {
+    clearCommentsPanel();
+    return;
+  }
+
+  try {
+    const response = await fetch(`/api/comments?path=${encodeURIComponent(activeItem.path)}`, {
+      headers: { Accept: "application/json" },
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(data.error || "评论加载失败");
+    }
+    currentComments = Array.isArray(data.comments) ? data.comments : [];
+  } catch (error) {
+    console.error("Comments load failed:", error);
+    currentComments = [];
+  }
+  renderCommentsPanel();
+}
+
+function clearCommentsPanel() {
+  const panel = document.querySelector(".comments-panel");
+  if (panel) {
+    panel.remove();
+  }
+  currentComments = [];
+  hideCommentUI();
+}
+
+function renderCommentsPanel() {
+  if (!activeItem || activeItem.format !== "markdown") {
+    clearCommentsPanel();
+    return;
+  }
+
+  let panel = document.querySelector(".comments-panel");
+  if (!panel) {
+    panel = document.createElement("section");
+    panel.className = "comments-panel";
+    previewElement.append(panel);
+  }
+
+  panel.replaceChildren();
+
+  const header = document.createElement("header");
+  header.className = "comments-header";
+  const title = document.createElement("h2");
+  title.textContent = `评论（${currentComments.length}）`;
+  header.append(title);
+  panel.append(header);
+
+  if (currentComments.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "comments-empty";
+    empty.textContent = "还没有评论。在文档中选中一段文字，即可添加评论。";
+    panel.append(empty);
+    return;
+  }
+
+  const list = document.createElement("div");
+  list.className = "comments-list";
+  currentComments.forEach((comment) => {
+    list.append(renderCommentItem(comment));
+  });
+  panel.append(list);
+}
+
+function renderCommentItem(comment) {
+  const item = document.createElement("article");
+  item.className = "comment-item";
+  item.dataset.commentId = String(comment.id);
+
+  const quote = document.createElement("blockquote");
+  quote.className = "comment-quote";
+  quote.textContent = comment.selectedText;
+
+  const content = document.createElement("div");
+  content.className = "comment-content";
+  content.textContent = comment.content;
+
+  const meta = document.createElement("div");
+  meta.className = "comment-meta";
+  const author = document.createElement("span");
+  author.className = "comment-author";
+  author.textContent = comment.author;
+  const time = document.createElement("time");
+  time.className = "comment-time";
+  time.textContent = formatTimestamp(comment.createdAt);
+  time.dateTime = comment.createdAt;
+  meta.append(author, " · ", time);
+  if (comment.updatedAt && comment.updatedAt !== comment.createdAt) {
+    const edited = document.createElement("span");
+    edited.className = "comment-edited";
+    edited.textContent = "（已编辑）";
+    meta.append(" ", edited);
+  }
+
+  item.append(quote, content, meta);
+
+  if (comment.canEdit) {
+    const actions = document.createElement("div");
+    actions.className = "comment-actions";
+    const editButton = document.createElement("button");
+    editButton.type = "button";
+    editButton.textContent = "编辑";
+    editButton.addEventListener("click", () => startEditComment(comment, item));
+    const deleteButton = document.createElement("button");
+    deleteButton.type = "button";
+    deleteButton.textContent = "删除";
+    deleteButton.addEventListener("click", () => deleteComment(comment));
+    actions.append(editButton, deleteButton);
+    item.append(actions);
+  }
+
+  return item;
+}
+
+function formatTimestamp(iso) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return iso;
+  }
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function startEditComment(comment, itemElement) {
+  if (itemElement.querySelector(".comment-edit-text")) {
+    return;
+  }
+
+  const contentEl = itemElement.querySelector(".comment-content");
+  const actionsEl = itemElement.querySelector(".comment-actions");
+  const originalContent = comment.content;
+
+  const textarea = document.createElement("textarea");
+  textarea.className = "comment-edit-text";
+  textarea.value = originalContent;
+
+  const editActions = document.createElement("div");
+  editActions.className = "comment-edit-actions";
+  const saveButton = document.createElement("button");
+  saveButton.type = "button";
+  saveButton.textContent = "保存";
+  const cancelButton = document.createElement("button");
+  cancelButton.type = "button";
+  cancelButton.textContent = "取消";
+  editActions.append(saveButton, cancelButton);
+
+  contentEl.replaceWith(textarea);
+  if (actionsEl) {
+    actionsEl.replaceWith(editActions);
+  } else {
+    textarea.after(editActions);
+  }
+  textarea.focus();
+  textarea.setSelectionRange(textarea.value.length, textarea.value.length);
+
+  saveButton.addEventListener("click", async () => {
+    const newContent = textarea.value.trim();
+    if (!newContent) {
+      window.alert("评论内容不能为空。");
+      textarea.focus();
+      return;
+    }
+    saveButton.disabled = true;
+    cancelButton.disabled = true;
+    try {
+      const response = await fetch(`/api/comments/${comment.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ content: newContent }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(data.error || "评论更新失败");
+      }
+      currentComments = currentComments.map((entry) => (entry.id === comment.id ? data : entry));
+      renderCommentsPanel();
+    } catch (error) {
+      console.error("Comment update failed:", error);
+      window.alert(`评论更新失败：${error.message}`);
+      saveButton.disabled = false;
+      cancelButton.disabled = false;
+      textarea.focus();
+    }
+  });
+
+  cancelButton.addEventListener("click", () => {
+    renderCommentsPanel();
+  });
+}
+
+async function deleteComment(comment) {
+  if (!window.confirm("确定要删除这条评论吗？")) {
+    return;
+  }
+  try {
+    const response = await fetch(`/api/comments/${comment.id}`, {
+      method: "DELETE",
+      headers: { Accept: "application/json" },
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(data.error || "评论删除失败");
+    }
+    currentComments = currentComments.filter((entry) => entry.id !== comment.id);
+    renderCommentsPanel();
+  } catch (error) {
+    console.error("Comment delete failed:", error);
+    window.alert(`评论删除失败：${error.message}`);
+  }
+}
+
+function ensureCommentUI() {
+  if (commentUI) {
+    return commentUI;
+  }
+
+  const trigger = document.createElement("button");
+  trigger.type = "button";
+  trigger.className = "comment-trigger";
+  trigger.hidden = true;
+  trigger.textContent = "💬 评论";
+  trigger.setAttribute("aria-label", "添加评论");
+  trigger.addEventListener("mousedown", (event) => event.preventDefault());
+  trigger.addEventListener("click", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    openCommentComposer();
+  });
+
+  const panel = document.createElement("div");
+  panel.className = "comment-input";
+  panel.hidden = true;
+
+  const quote = document.createElement("div");
+  quote.className = "comment-input-quote";
+
+  const textarea = document.createElement("textarea");
+  textarea.className = "comment-input-text";
+  textarea.placeholder = "写下你的评论…";
+  textarea.rows = 4;
+  textarea.maxLength = 4000;
+
+  const actions = document.createElement("div");
+  actions.className = "comment-input-actions";
+  const cancelButton = document.createElement("button");
+  cancelButton.type = "button";
+  cancelButton.className = "comment-input-cancel";
+  cancelButton.textContent = "取消";
+  const submitButton = document.createElement("button");
+  submitButton.type = "button";
+  submitButton.className = "comment-input-submit";
+  submitButton.textContent = "提交";
+  actions.append(cancelButton, submitButton);
+
+  const hint = document.createElement("p");
+  hint.className = "comment-input-hint";
+  hint.textContent = "Cmd / Ctrl + Enter 提交 · Esc 取消";
+
+  panel.append(quote, textarea, actions, hint);
+  document.body.append(trigger, panel);
+
+  cancelButton.addEventListener("click", (event) => {
+    event.preventDefault();
+    closeCommentComposer();
+  });
+
+  submitButton.addEventListener("click", (event) => {
+    event.preventDefault();
+    submitComment();
+  });
+
+  textarea.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closeCommentComposer();
+    } else if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
+      event.preventDefault();
+      submitComment();
+    }
+  });
+
+  panel.addEventListener("mousedown", (event) => event.stopPropagation());
+  trigger.addEventListener("mousedown", (event) => event.stopPropagation());
+
+  commentUI = {
+    trigger,
+    panel,
+    quote,
+    textarea,
+    submitButton,
+    cancelButton,
+    pendingText: "",
+  };
+  return commentUI;
+}
+
+function bindCommentSelection(article) {
+  if (article.dataset.commentBound === "true") {
+    return;
+  }
+  article.dataset.commentBound = "true";
+  article.addEventListener("mouseup", handleSelectionMouseUp);
+  article.addEventListener("keyup", handleSelectionMouseUp);
+}
+
+function handleSelectionMouseUp(event) {
+  const article = event.currentTarget;
+  const selection = window.getSelection();
+  if (!selection || selection.isCollapsed) {
+    hideCommentUI();
+    return;
+  }
+  const text = selection.toString();
+  if (!text || !text.trim()) {
+    hideCommentUI();
+    return;
+  }
+  if (!selection.anchorNode || !article.contains(selection.anchorNode) || !article.contains(selection.focusNode)) {
+    hideCommentUI();
+    return;
+  }
+  const range = selection.getRangeAt(0);
+  if (range.collapsed) {
+    hideCommentUI();
+    return;
+  }
+  showCommentTrigger(range.getBoundingClientRect(), text.trim());
+}
+
+function showCommentTrigger(rect, text) {
+  if (!activeItem || activeItem.format !== "markdown") {
+    return;
+  }
+  const ui = ensureCommentUI();
+  ui.pendingText = text;
+  ui.trigger.dataset.text = text;
+  ui.trigger.hidden = false;
+  const left = clamp(rect.right - 8, 12, window.innerWidth - 12 - estimateTriggerWidth());
+  const top = clamp(rect.top - 38, 12, window.innerHeight - 50);
+  ui.trigger.style.left = `${left}px`;
+  ui.trigger.style.top = `${top}px`;
+  if (!ui.panel.hidden) {
+    closeCommentComposer();
+  }
+}
+
+function hideCommentUI() {
+  if (!commentUI) {
+    return;
+  }
+  commentUI.trigger.hidden = true;
+  commentUI.panel.hidden = true;
+}
+
+function openCommentComposer() {
+  if (!activeItem || activeItem.format !== "markdown") {
+    return;
+  }
+  const ui = ensureCommentUI();
+  if (!ui.pendingText) {
+    return;
+  }
+  ui.quote.textContent = truncateText(ui.pendingText, 220);
+  ui.quote.title = ui.pendingText;
+  ui.textarea.value = "";
+  ui.textarea.disabled = false;
+  ui.submitButton.disabled = false;
+  ui.cancelButton.disabled = false;
+  ui.panel.hidden = false;
+  ui.trigger.hidden = true;
+
+  const triggerRect = ui.trigger.getBoundingClientRect();
+  const panelWidth = ui.panel.offsetWidth || 320;
+  const desiredLeft = triggerRect.right - panelWidth;
+  const left = clamp(desiredLeft, 12, window.innerWidth - panelWidth - 12);
+  const top = clamp(triggerRect.bottom + 8, 12, window.innerHeight - 220);
+  ui.panel.style.left = `${left}px`;
+  ui.panel.style.top = `${top}px`;
+
+  window.getSelection()?.removeAllRanges();
+  ui.textarea.focus();
+}
+
+function closeCommentComposer() {
+  if (!commentUI) {
+    return;
+  }
+  commentUI.panel.hidden = true;
+  commentUI.textarea.value = "";
+  commentUI.pendingText = "";
+}
+
+async function submitComment() {
+  if (!activeItem || activeItem.format !== "markdown") {
+    return;
+  }
+  const ui = ensureCommentUI();
+  const content = ui.textarea.value.trim();
+  if (!content) {
+    ui.textarea.focus();
+    return;
+  }
+  const selectedText = ui.pendingText;
+  ui.submitButton.disabled = true;
+  ui.cancelButton.disabled = true;
+  ui.textarea.disabled = true;
+  try {
+    const response = await fetch("/api/comments", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({
+        documentPath: activeItem.path,
+        selectedText,
+        content,
+      }),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(data.error || "评论提交失败");
+    }
+    currentComments = [...currentComments, data];
+    renderCommentsPanel();
+    closeCommentComposer();
+  } catch (error) {
+    console.error("Comment submit failed:", error);
+    window.alert(`评论提交失败：${error.message}`);
+    ui.submitButton.disabled = false;
+    ui.cancelButton.disabled = false;
+    ui.textarea.disabled = false;
+    ui.textarea.focus();
+  }
+}
+
+function truncateText(text, max) {
+  if (text.length <= max) {
+    return text;
+  }
+  return `${text.slice(0, max)}…`;
+}
+
+function clamp(value, min, max) {
+  return Math.min(Math.max(value, min), Math.max(min, max));
+}
+
+function estimateTriggerWidth() {
+  if (!commentUI) {
+    return 100;
+  }
+  return commentUI.trigger.offsetWidth || 100;
+}
+
+async function fetchCurrentUser() {
+  try {
+    const response = await fetch("/api/me", { headers: { Accept: "application/json" } });
+    if (!response.ok) {
+      return;
+    }
+    const data = await response.json();
+    if (data && typeof data.username === "string") {
+      currentUser = data.username;
+    }
+  } catch (error) {
+    console.error("Current user fetch failed:", error);
+  }
+}
+
+document.addEventListener("mousedown", (event) => {
+  if (!commentUI || commentUI.panel.hidden) {
+    return;
+  }
+  if (commentUI.panel.contains(event.target) || commentUI.trigger.contains(event.target)) {
+    return;
+  }
+  closeCommentComposer();
+}, true);
+
+window.addEventListener("scroll", () => {
+  if (!commentUI) {
+    return;
+  }
+  if (!commentUI.trigger.hidden || !commentUI.panel.hidden) {
+    hideCommentUI();
+  }
+}, true);
+
+window.addEventListener("resize", () => {
+  hideCommentUI();
+});
+
 refreshButton.addEventListener("click", refreshDocs);
 changelogButton.addEventListener("click", () => openChangelog());
 restartButton.addEventListener("click", restartService);
@@ -864,5 +1368,6 @@ window.addEventListener("keydown", (event) => {
 restoreSidebarWidth();
 restoreSidebarCollapsed();
 bindResizer();
+fetchCurrentUser();
 loadTree()
   .then(() => openItemFromUrl());
