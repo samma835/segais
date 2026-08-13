@@ -1012,7 +1012,7 @@ function startEditComment(comment, itemElement) {
   saveButton.addEventListener("click", async () => {
     const newContent = textarea.value.trim();
     if (!newContent) {
-      window.alert("评论内容不能为空。");
+      showCommentToast("评论内容不能为空。", "error");
       textarea.focus();
       return;
     }
@@ -1030,9 +1030,10 @@ function startEditComment(comment, itemElement) {
       }
       currentComments = currentComments.map((entry) => (entry.id === comment.id ? data : entry));
       renderCommentsPanel();
+      showCommentToast("评论已更新", "success");
     } catch (error) {
       console.error("Comment update failed:", error);
-      window.alert(`评论更新失败：${error.message}`);
+      showCommentToast(`评论更新失败：${error.message}`, "error");
       saveButton.disabled = false;
       cancelButton.disabled = false;
       textarea.focus();
@@ -1059,9 +1060,10 @@ async function deleteComment(comment) {
     }
     currentComments = currentComments.filter((entry) => entry.id !== comment.id);
     renderCommentsPanel();
+    showCommentToast("评论已删除", "success");
   } catch (error) {
     console.error("Comment delete failed:", error);
-    window.alert(`评论删除失败：${error.message}`);
+    showCommentToast(`评论删除失败：${error.message}`, "error");
   }
 }
 
@@ -1083,9 +1085,19 @@ function ensureCommentUI() {
     openCommentComposer();
   });
 
+  const overlay = document.createElement("div");
+  overlay.className = "comment-input-overlay";
+  overlay.hidden = true;
+  overlay.addEventListener("mousedown", (event) => {
+    if (event.target === overlay) {
+      event.preventDefault();
+      closeCommentComposer();
+    }
+  });
+
   const panel = document.createElement("div");
   panel.className = "comment-input";
-  panel.hidden = true;
+  panel.addEventListener("mousedown", (event) => event.stopPropagation());
 
   const quote = document.createElement("div");
   quote.className = "comment-input-quote";
@@ -1113,7 +1125,8 @@ function ensureCommentUI() {
   hint.textContent = "Cmd / Ctrl + Enter 提交 · Esc 取消";
 
   panel.append(quote, textarea, actions, hint);
-  document.body.append(trigger, panel);
+  overlay.append(panel);
+  document.body.append(trigger, overlay);
 
   cancelButton.addEventListener("click", (event) => {
     event.preventDefault();
@@ -1135,11 +1148,11 @@ function ensureCommentUI() {
     }
   });
 
-  panel.addEventListener("mousedown", (event) => event.stopPropagation());
   trigger.addEventListener("mousedown", (event) => event.stopPropagation());
 
   commentUI = {
     trigger,
+    overlay,
     panel,
     quote,
     textarea,
@@ -1195,7 +1208,7 @@ function showCommentTrigger(rect, text) {
   const top = clamp(rect.top - 38, 12, window.innerHeight - 50);
   ui.trigger.style.left = `${left}px`;
   ui.trigger.style.top = `${top}px`;
-  if (!ui.panel.hidden) {
+  if (!ui.overlay.hidden) {
     closeCommentComposer();
   }
 }
@@ -1205,7 +1218,7 @@ function hideCommentUI() {
     return;
   }
   commentUI.trigger.hidden = true;
-  commentUI.panel.hidden = true;
+  commentUI.overlay.hidden = true;
 }
 
 function openCommentComposer() {
@@ -1222,16 +1235,8 @@ function openCommentComposer() {
   ui.textarea.disabled = false;
   ui.submitButton.disabled = false;
   ui.cancelButton.disabled = false;
-  ui.panel.hidden = false;
+  ui.overlay.hidden = false;
   ui.trigger.hidden = true;
-
-  const triggerRect = ui.trigger.getBoundingClientRect();
-  const panelWidth = ui.panel.offsetWidth || 320;
-  const desiredLeft = triggerRect.right - panelWidth;
-  const left = clamp(desiredLeft, 12, window.innerWidth - panelWidth - 12);
-  const top = clamp(triggerRect.bottom + 8, 12, window.innerHeight - 220);
-  ui.panel.style.left = `${left}px`;
-  ui.panel.style.top = `${top}px`;
 
   window.getSelection()?.removeAllRanges();
   ui.textarea.focus();
@@ -1241,7 +1246,7 @@ function closeCommentComposer() {
   if (!commentUI) {
     return;
   }
-  commentUI.panel.hidden = true;
+  commentUI.overlay.hidden = true;
   commentUI.textarea.value = "";
   commentUI.pendingText = "";
 }
@@ -1277,14 +1282,28 @@ async function submitComment() {
     currentComments = [...currentComments, data];
     renderCommentsPanel();
     closeCommentComposer();
+    showCommentToast("评论已添加", "success");
   } catch (error) {
     console.error("Comment submit failed:", error);
-    window.alert(`评论提交失败：${error.message}`);
+    showCommentToast(`评论提交失败：${error.message}`, "error");
     ui.submitButton.disabled = false;
     ui.cancelButton.disabled = false;
     ui.textarea.disabled = false;
     ui.textarea.focus();
   }
+}
+
+function showCommentToast(message, variant = "success") {
+  const toast = document.createElement("div");
+  toast.className = `comment-toast${variant === "error" ? " comment-toast-error" : ""}`;
+  toast.textContent = message;
+  document.body.append(toast);
+  toast.offsetHeight; // force reflow so transition triggers
+  toast.classList.add("is-visible");
+  window.setTimeout(() => {
+    toast.classList.remove("is-visible");
+    window.setTimeout(() => toast.remove(), 220);
+  }, 1800);
 }
 
 function truncateText(text, max) {
@@ -1321,10 +1340,10 @@ async function fetchCurrentUser() {
 }
 
 document.addEventListener("mousedown", (event) => {
-  if (!commentUI || commentUI.panel.hidden) {
+  if (!commentUI || commentUI.overlay.hidden) {
     return;
   }
-  if (commentUI.panel.contains(event.target) || commentUI.trigger.contains(event.target)) {
+  if (commentUI.overlay.contains(event.target) || commentUI.trigger.contains(event.target)) {
     return;
   }
   closeCommentComposer();
@@ -1334,7 +1353,7 @@ window.addEventListener("scroll", () => {
   if (!commentUI) {
     return;
   }
-  if (!commentUI.trigger.hidden || !commentUI.panel.hidden) {
+  if (!commentUI.trigger.hidden || !commentUI.overlay.hidden) {
     hideCommentUI();
   }
 }, true);
