@@ -14,7 +14,6 @@
   "license": "ISC",
   "description": "Git-friendly document preview service for Markdown and static HTML.",
   "dependencies": {
-    "better-sqlite3": "^11.10.0",
     "express": "^4.19.2",
     "markdown-it": "^14.1.0",
     "mermaid": "^10.9.6"

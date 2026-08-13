@@ -5,7 +5,7 @@ const path = require("path");
 const { spawn } = require("child_process");
 const express = require("express");
 const MarkdownIt = require("markdown-it");
-const Database = require("better-sqlite3");
+const { DatabaseSync } = require("node:sqlite");
 
 const app = express();
 const port = Number(process.env.PORT || 9002);
@@ -295,9 +295,9 @@ async function ensureContentDirs() {
 
 function initCommentsDatabase() {
   fs.mkdirSync(dataDir, { recursive: true });
-  const db = new Database(commentsDbPath);
-  db.pragma("journal_mode = WAL");
-  db.pragma("foreign_keys = ON");
+  const db = new DatabaseSync(commentsDbPath);
+  db.exec("PRAGMA journal_mode = WAL");
+  db.exec("PRAGMA foreign_keys = ON");
   db.exec(`
     CREATE TABLE IF NOT EXISTS comments (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
