@@ -1,0 +1,401 @@
+/* 我要取外卖 · 对齐 rental-home MasterGo 布局 */
+.takeout-home-page {
+  background: #f6f7fa;
+}
+
+.takeout-home-header-wrap {
+  position: relative;
+  overflow: hidden;
+  padding-bottom: 40px;
+}
+
+.takeout-home-hero-bg {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  min-height: 210px;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.takeout-home-hero-bg-gradient {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(270deg, #fff7e8 0%, #f8f9f3 54%, #f6fefa 100%);
+  z-index: 0;
+}
+
+.takeout-home-hero-bg-scene {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 120%;
+  height: 100%;
+  min-height: 210px;
+  transform: translateX(-50%);
+  object-fit: cover;
+  object-position: center top;
+  z-index: 1;
+}
+
+.takeout-home-hero-bg-left-fade {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 62%;
+  background: linear-gradient(90deg, rgba(246, 254, 250, 0.92) 0%, rgba(246, 254, 250, 0.55) 55%, rgba(246, 254, 250, 0) 100%);
+  z-index: 2;
+}
+
+.takeout-home-nav.nav-bar.fresh {
+  position: relative;
+  z-index: 4;
+  background: transparent;
+  border-bottom: none;
+}
+
+.takeout-home-hero {
+  position: relative;
+  z-index: 3;
+  min-height: 148px;
+  padding: 10px 0 4px;
+}
+
+.takeout-home-hero-copy {
+  position: relative;
+  z-index: 2;
+  max-width: 62%;
+  padding: 0 16px;
+}
+
+.takeout-home-hero-title {
+  margin: 0 0 10px;
+  font-size: 27px;
+  font-weight: 700;
+  line-height: 1.28;
+  letter-spacing: -0.3px;
+  background: linear-gradient(90deg, #3d2200 0%, #d46b08 42%, #874d00 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  word-break: keep-all;
+  overflow-wrap: normal;
+  line-break: strict;
+}
+
+.takeout-home-hero-desc {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.55;
+  color: #6b5b4d;
+  word-break: keep-all;
+  overflow-wrap: normal;
+  line-break: strict;
+}
+
+.takeout-home-panel {
+  position: relative;
+  z-index: 5;
+  margin-top: -40px;
+  padding-top: 18px;
+  background: #fff;
+  border-radius: 20px 20px 0 0;
+  box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.04);
+}
+
+.takeout-home-panel .takeout-home-flow,
+.takeout-home-panel .takeout-home-pricing {
+  position: relative;
+  z-index: 1;
+}
+
+.takeout-home-flow {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  padding: 8px 12px 0 10px;
+  margin-bottom: 12px;
+}
+
+.takeout-flow-rail {
+  flex-shrink: 0;
+  width: 13px;
+  display: flex;
+  align-items: stretch;
+}
+
+.takeout-flow-rail img {
+  display: block;
+  width: 13px;
+  height: 100%;
+  min-height: 280px;
+  object-fit: fill;
+}
+
+.takeout-flow-cards {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.takeout-flow-card {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 14px 12px;
+  background: #fff8ee;
+  border: 1px solid #f0dfc8;
+  border-radius: 19px;
+}
+
+.takeout-flow-card-tall {
+  min-height: 88px;
+}
+
+.takeout-flow-card-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.takeout-flow-card-title {
+  margin: 0 0 4px;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: #00162e;
+}
+
+.takeout-flow-card-desc {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #4d5c6d;
+}
+
+.takeout-flow-card-icon {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+  align-self: center;
+}
+
+.takeout-home-pricing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding: 0 16px 10px;
+}
+
+.takeout-pricing-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  line-height: 1.35;
+  color: #4d5c6d;
+  white-space: nowrap;
+}
+
+.takeout-pricing-icon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  object-fit: contain;
+}
+
+.takeout-pricing-icon-price {
+  position: relative;
+  width: 14px;
+  height: 14px;
+  opacity: 0.85;
+}
+
+.takeout-pricing-icon-price > img {
+  width: 14px;
+  height: 14px;
+}
+
+.takeout-pricing-icon-inner {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 8px !important;
+  height: 8px !important;
+}
+
+.takeout-home-page .demo-tip-bar {
+  margin: 0 16px 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fffbe6;
+  border: 1px solid #ffe58f;
+  font-size: 12px;
+  color: #876800;
+  line-height: 1.5;
+}
+
+.takeout-vehicle-section {
+  padding: 4px 12px 20px;
+  background: #fff;
+}
+
+.takeout-vehicle-section-title {
+  font-size: 18px;
+  font-weight: 600;
+  color: #00162e;
+  margin-bottom: 12px;
+  padding: 0 4px;
+}
+
+.takeout-vehicle-section-title small {
+  font-size: 12px;
+  font-weight: 600;
+  color: #00162e;
+}
+
+.takeout-vehicle-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  margin-bottom: 12px;
+  background: #fff;
+  border-radius: 19px;
+  box-shadow: 0 0 16px rgba(0, 0, 0, 0.06);
+  border: none;
+}
+
+.takeout-vehicle-card.is-busy {
+  opacity: 0.96;
+}
+
+.takeout-vehicle-thumb {
+  flex-shrink: 0;
+  width: 55px;
+  height: 74px;
+  overflow: hidden;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.takeout-vehicle-thumb img {
+  width: 62px;
+  height: auto;
+  object-fit: contain;
+  transform: translateY(6px);
+}
+
+.takeout-vehicle-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.takeout-vehicle-name {
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: #00162e;
+  margin-bottom: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.takeout-vehicle-meta {
+  font-size: 12px;
+  line-height: 1.45;
+  color: #7f8a96;
+  margin-bottom: 6px;
+}
+
+.takeout-vehicle-status {
+  display: inline-block;
+  padding: 4px 8px;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.takeout-vehicle-status.available {
+  background: #e8fff8;
+  color: #00b29d;
+}
+
+.takeout-vehicle-status.busy {
+  background: #fefae8;
+  color: #d48806;
+}
+
+.takeout-vehicle-action {
+  flex-shrink: 0;
+}
+
+.takeout-vehicle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 96px;
+  max-width: 118px;
+  height: 46px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 100px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.15;
+  text-align: center;
+  white-space: normal;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.takeout-vehicle-btn.primary {
+  background: #00b29d;
+  color: #fff;
+}
+
+.takeout-vehicle-btn.primary:active {
+  opacity: 0.88;
+}
+
+.takeout-vehicle-btn.disabled,
+.takeout-vehicle-btn:disabled {
+  background: #b8c0c8;
+  color: #fff;
+  cursor: not-allowed;
+}
+
+.takeout-vehicle-empty {
+  text-align: center;
+  padding: 32px 20px;
+  background: #fff;
+  border-radius: 19px;
+  box-shadow: 0 0 16px rgba(0, 0, 0, 0.06);
+}
+
+.takeout-vehicle-empty h3 {
+  margin: 0 0 6px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #00162e;
+}
+
+.takeout-vehicle-empty p {
+  margin: 0;
+  font-size: 12px;
+  color: #7f8a96;
+  line-height: 1.55;
+}

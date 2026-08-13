@@ -1,0 +1,294 @@
+/* 外卖场景 · 首页双入口与开门码 */
+.intro-block.compact .intro-head { padding: 14px 16px 10px; }
+.intro-block.compact .intro-head h2 { font-size: 17px; margin-bottom: 4px; }
+.intro-block.compact .intro-head p { font-size: 12px; line-height: 1.5; }
+.intro-block.compact .pricing-tags { display: none; }
+.intro-block.compact:not(.show-flow) .flow-steps { display: none; }
+.service-flow-card .flow-steps { display: block; padding: 0 16px 14px; }
+
+.scene-cards { padding: 0 16px 16px; display: grid; gap: 12px; }
+.scene-card {
+  display: flex; align-items: center; gap: 14px;
+  background: var(--card); border-radius: 16px; border: 1px solid var(--line);
+  padding: 16px; text-decoration: none; color: inherit;
+  box-shadow: 0 2px 12px rgba(0,0,0,.04);
+}
+.scene-card:active { opacity: .92; }
+.scene-card-icon {
+  width: 56px; height: 56px; border-radius: 14px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center; font-size: 28px;
+}
+.scene-card-icon.takeout { background: linear-gradient(135deg,#fff7e6,#ffe7ba); color: #d46b08; }
+.scene-card-icon.rental { background: linear-gradient(135deg,#e8fbf5,#d4f5eb); color: #1a8f72; }
+.scene-card-body { flex: 1; min-width: 0; }
+.scene-card-title { font-size: 16px; font-weight: 700; margin-bottom: 4px; }
+.scene-card-desc { font-size: 12px; color: var(--sub); line-height: 1.5; }
+.scene-card-arrow { color: #bbb; }
+
+.open-code-box {
+  text-align: center; padding: 20px 16px; margin: 12px 0;
+  background: linear-gradient(135deg,#f6ffed,#e6f7ff); border-radius: 14px;
+}
+.open-code-label { font-size: 12px; color: var(--sub); margin-bottom: 8px; }
+.open-code-value {
+  font-size: 36px; font-weight: 800; letter-spacing: 8px; color: #1a3a4a;
+  font-family: ui-monospace, monospace;
+}
+.copy-rider-card {
+  margin-top: 12px; padding: 14px; background: #fafafa; border-radius: 12px;
+  border: 1px dashed var(--line);
+}
+.copy-rider-text { font-size: 13px; line-height: 1.65; color: #333; margin-bottom: 10px; }
+
+.door-page-hero { text-align: center; padding: 24px 16px 8px; }
+.door-page-hero h2 { font-size: 18px; margin: 8px 0 4px; }
+.door-page-hero p { font-size: 13px; color: var(--sub); }
+.code-input-row {
+  display: flex; justify-content: center; gap: 10px; margin: 20px 0;
+}
+.code-digit {
+  width: 48px; height: 52px; text-align: center; font-size: 22px; font-weight: 700;
+  border: 1px solid var(--line); border-radius: 10px; background: #fff;
+}
+.door-load-top { padding-top: 8px; }
+.door-otp-section { margin-bottom: 4px; }
+.door-otp-label {
+  display: block;
+  font-size: 13px;
+  color: var(--sub);
+  margin-bottom: 10px;
+}
+.door-otp-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  width: 100%;
+  margin: 0 0 16px;
+}
+.door-otp-box {
+  width: 100%;
+  height: 52px;
+  padding: 0;
+  text-align: center;
+  font-size: 24px;
+  font-weight: 700;
+  border: 1px solid #d9d9d9;
+  border-radius: 10px;
+  background: #fff;
+  color: #1a3a4a;
+  -moz-appearance: textfield;
+}
+.door-otp-box:focus {
+  outline: none;
+  border-color: var(--mint);
+  box-shadow: 0 0 0 2px rgba(26, 188, 156, 0.15);
+}
+.door-otp-box::-webkit-outer-spin-button,
+.door-otp-box::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.door-vehicle-card { margin-top: 16px; margin-bottom: 0; }
+.phone-center-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 20px;
+  background: rgba(26, 43, 60, 0.45);
+  animation: fadeIn .2s ease;
+}
+.phone-center-dialog {
+  width: 100%;
+  max-width: 300px;
+  background: #fff;
+  border-radius: 16px;
+  padding: 20px 18px 16px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.12);
+  animation: fadeIn .2s ease;
+}
+.phone-center-dialog-title {
+  margin: 0 0 12px;
+  font-size: 17px;
+  font-weight: 600;
+  text-align: center;
+  color: #1a3a4a;
+}
+.phone-center-dialog-body { margin-bottom: 16px; }
+.phone-center-dialog-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.phone-center-dialog-actions .btn {
+  width: 100%;
+  margin: 0;
+}
+.phone-center-dialog-cancel {
+  color: var(--sub);
+}
+.detail-notice-open-text {
+  font-size: 14px;
+  font-weight: 600;
+  color: #ad6800;
+  line-height: 1.45;
+}
+#door-pickup-notice .detail-notice-open-text,
+#door-pickup-notice .detail-notice-tip {
+  text-align: left;
+}
+#door-pickup-notice .detail-notice-tip {
+  font-size: 13px;
+  font-weight: 500;
+}
+.biz-tag {
+  display: inline-block; font-size: 10px; padding: 2px 6px; border-radius: 4px; margin-right: 6px;
+}
+.biz-tag-takeout { background: #fff7e6; color: #d46b08; }
+.biz-tag-rental { background: #e6f7ff; color: #0958d9; }
+.order-type-tabs { display: flex; gap: 8px; padding: 0 16px 10px; overflow-x: auto; }
+.order-type-tab {
+  flex-shrink: 0; padding: 6px 14px; border-radius: 999px; font-size: 13px;
+  background: #f5f5f5; color: #666; cursor: pointer;
+}
+.order-type-tab.active { background: var(--mint-light); color: #1a8f72; font-weight: 600; }
+
+.takeout-load-hint { font-size: 13px; color: #333; line-height: 1.65; margin: 0 0 10px; }
+.takeout-load-assist .copy-rider-card { background: #fafafa; }
+.takeout-early-pickup-wrap { padding: 4px 0 20px; text-align: center; }
+.takeout-early-pickup-link {
+  display: inline-block; padding: 8px 4px; font-size: 13px; color: #8c8c8c;
+  background: none; border: none; text-decoration: underline; cursor: pointer;
+}
+.takeout-early-pickup-link:active { color: #666; }
+.door-delivering-nav .nav-title { font-size: 16px; }
+.door-guide-card { margin: 0 16px 12px; padding: 14px; background: #f6ffed; border: 1px solid #b7eb8f; border-radius: 12px; font-size: 13px; line-height: 1.65; color: #333; }
+.door-guide-card strong { display: block; margin-bottom: 6px; color: #1a3a4a; }
+.door-code-guide {
+  margin: 0 16px 12px;
+  padding: 14px 14px 6px;
+  background: #f6ffed;
+  border: 1px solid #b7eb8f;
+  border-radius: 12px;
+}
+.door-code-guide-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #1a3a4a;
+  margin-bottom: 12px;
+}
+.door-code-guide-item {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  margin-bottom: 12px;
+}
+.door-code-guide-visual {
+  flex-shrink: 0;
+  width: 92px;
+}
+.door-code-guide-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #333;
+}
+.door-code-guide-text strong {
+  display: block;
+  font-size: 13px;
+  color: #1a3a4a;
+  margin-bottom: 4px;
+}
+.door-code-guide-text p {
+  margin: 0;
+  color: #555;
+}
+.door-code-mock-receipt {
+  background: #fff;
+  border: 1px solid #e8e8e8;
+  border-radius: 8px;
+  padding: 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+.door-code-mock-receipt-hd {
+  font-size: 10px;
+  font-weight: 600;
+  color: #333;
+  text-align: center;
+  border-bottom: 1px dashed #ddd;
+  padding-bottom: 4px;
+  margin-bottom: 6px;
+}
+.door-code-mock-receipt-line {
+  height: 6px;
+  margin-bottom: 4px;
+  border-radius: 3px;
+  background: #f0f0f0;
+}
+.door-code-mock-receipt-line.short {
+  width: 72%;
+}
+.door-code-mock-receipt-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 9px;
+  color: #666;
+  line-height: 1.4;
+}
+.door-code-mock-receipt-remark {
+  margin-top: 6px;
+  padding-top: 4px;
+  border-top: 1px dashed #eee;
+  color: #1a8f72;
+  font-weight: 600;
+}
+.door-code-mock-phone {
+  background: #fff;
+  border: 1px solid #e8e8e8;
+  border-radius: 10px;
+  padding: 10px 8px;
+  text-align: center;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+.door-code-mock-phone-icon {
+  color: #1a8f72;
+  margin-bottom: 8px;
+}
+.door-code-mock-phone-btn {
+  display: inline-block;
+  font-size: 10px;
+  color: #1677ff;
+  background: #e6f4ff;
+  border-radius: 999px;
+  padding: 4px 10px;
+}
+.door-confirm-tip {
+  margin: 0 0 12px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #555;
+}
+.door-confirm-room {
+  padding: 14px 12px;
+  border-radius: 10px;
+  background: #f6ffed;
+  border: 1px solid #b7eb8f;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: #1a3a4a;
+  text-align: center;
+  word-break: keep-all;
+}
+.door-op-steps { display: grid; gap: 10px; margin-top: 4px; }
+.door-op-step { display: flex; align-items: flex-start; gap: 10px; font-size: 13px; line-height: 1.55; }
+.door-op-num {
+  width: 22px; height: 22px; border-radius: 50%; flex-shrink: 0;
+  background: #1a8f72; color: #fff; font-size: 12px; font-weight: 700;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.takeout-biz-intro .flow-step { padding: 10px 0; }

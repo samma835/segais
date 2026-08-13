@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>小程序 Demo</title>
+  <link rel="stylesheet" href="../css/version-nav-admin.css" />
+  <style>
+    .wrap { max-width: 720px; margin: 0 auto; padding: 32px 24px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(240px,1fr)); gap: 12px; }
+    a { display: block; padding: 14px; background: #fff; border-radius: 10px; text-decoration: none; color: #1677ff; font-size: 14px; }
+  </style>
+</head>
+<body data-version-nav="demo-hub" data-version-nav-theme="hub">
+  <div class="wrap">
+    <h1>小程序 Demo</h1>
+    <p><a href="../index.html">版本导航</a></p>
+    <div class="grid">
+      <a href="home.html?seed=1">首页</a>
+      <a href="takeout-home.html">我要取外卖</a>
+      <a href="rental-home.html">我要租车</a>
+      <a href="orders.html">订单</a>
+      <a href="mine.html">我的</a>
+    </div>
+  </div>
+  <script src="../js/version-nav-config.js"></script>
+  <script src="../js/version-nav.js"></script>
+</body>
+</html>

@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
+  <title>我要租车</title>
+  <link rel="stylesheet" href="css/common.css" />
+  <link rel="stylesheet" href="css/rental-theme.css" />
+  <link rel="stylesheet" href="css/rental-home.css" />
+  <script src="https://cdn.jsdelivr.net/npm/iconify-icon@2/dist/iconify-icon.min.js"></script>
+</head>
+<body data-demo-nav="rental-home" data-require-community="1" data-seed-community="1">
+  <div class="app-layout">
+    <main class="demo-main">
+      <div class="phone-shell">
+        <div class="page rental-home-page no-tab" data-require-community="1">
+
+          <div class="rental-home-header-wrap">
+            <div class="rental-home-hero-bg" aria-hidden="true">
+              <div class="rental-home-hero-bg-gradient"></div>
+              <img class="rental-home-hero-bg-scene" src="assets/rental-home/images/294c05194d546473d6d298e4d576a8fd.png" alt="" />
+              <div class="rental-home-hero-bg-left-fade"></div>
+            </div>
+
+            <div class="nav-bar fresh rental-home-nav">
+              <a href="home.html" class="nav-back">‹</a>
+              <span class="nav-title">我要租车</span>
+            </div>
+
+            <section class="rental-home-hero">
+              <div class="rental-home-hero-copy">
+                <span class="rental-home-hero-tag" id="rental-intro-tag">多站停靠配送</span>
+                <h1 class="rental-home-hero-title" id="rental-hero-title">万物皆可送到家</h1>
+                <p class="rental-home-hero-desc" id="rental-intro-desc">设定好小区内的起点和终点，机器人自动帮您送，送几站算几站，省心省力</p>
+              </div>
+            </section>
+          </div>
+
+          <div class="rental-home-panel">
+          <section class="rental-home-flow">
+            <div class="rental-flow-rail" aria-hidden="true">
+              <img src="assets/rental-home/icons/svg_cb623b9c.svg" alt="" />
+            </div>
+            <div class="rental-flow-cards">
+              <article class="rental-flow-card">
+                <div class="rental-flow-card-text">
+                  <h3 class="rental-flow-card-title">选车下单</h3>
+                  <p class="rental-flow-card-desc" id="rental-step1-desc">选好起点、途经点与终点并支付</p>
+                </div>
+                <img class="rental-flow-card-icon" src="assets/rental-home/icons/svg_607bc9cf.svg" alt="" />
+              </article>
+              <article class="rental-flow-card">
+                <div class="rental-flow-card-text">
+                  <h3 class="rental-flow-card-title" id="rental-step2-title">车辆经停配送</h3>
+                  <p class="rental-flow-card-desc" id="rental-step2-desc">机器人出发前往起点及终点</p>
+                </div>
+                <img class="rental-flow-card-icon" src="assets/rental-home/icons/svg_bc8844e6.svg" alt="" />
+              </article>
+              <article class="rental-flow-card rental-flow-card-tall">
+                <div class="rental-flow-card-text">
+                  <h3 class="rental-flow-card-title" id="rental-step3-title">到站自取货</h3>
+                  <p class="rental-flow-card-desc" id="rental-step3-desc">每站到达后手机提醒，处理完成后点击继续；超时自动前往下一站</p>
+                </div>
+                <img class="rental-flow-card-icon" src="assets/rental-home/icons/svg_ddf36abc.svg" alt="" />
+              </article>
+            </div>
+          </section>
+
+          <section class="rental-home-pricing">
+            <div class="rental-pricing-item">
+              <span class="rental-pricing-icon rental-pricing-icon-price" aria-hidden="true">
+                <img src="assets/rental-home/icons/svg_ef2a6043.svg" alt="" />
+                <img class="rental-pricing-icon-inner" src="assets/rental-home/icons/svg_c21927ae.svg" alt="" />
+              </span>
+              <span id="rental-tag-price">¥1.00/停靠点</span>
+            </div>
+            <div class="rental-pricing-item">
+              <img class="rental-pricing-icon" src="assets/rental-home/icons/svg_341eda7b.svg" alt="" />
+              <span id="rental-tag-refund">10分钟内可取消退款</span>
+            </div>
+            <div class="rental-pricing-item">
+              <img class="rental-pricing-icon" src="assets/rental-home/icons/svg_971a2388.svg" alt="" />
+              <span id="rental-tag-stay">每站最长10分钟</span>
+            </div>
+          </section>
+
+          </div>
+
+          <div class="demo-tip-bar" id="rental-scope-tip">
+            本期原型演示至车辆列表；完整途径点下单见「C端二期-途径点」版本。
+          </div>
+
+          <section class="vehicle-section rental-vehicle-section">
+            <div class="vehicle-section-title rental-vehicle-section-title">
+              <span>本小区可租车辆</span>
+              <small id="vehicle-count"></small>
+            </div>
+            <div id="vehicle-list"></div>
+          </section>
+
+        </div>
+      </div>
+    </main>
+  </div>
+  <script src="js/icons.js"></script>
+  <script src="js/mock-data.js"></script>
+  <script src="js/business-modes.js"></script>
+  <script src="js/order-rules.js"></script>
+  <script src="js/takeout-utils.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="../js/version-nav-config.js"></script>
+  <script src="../js/version-nav.js"></script>
+  <script src="js/demo-boot.js"></script>
+  <script src="js/demo-nav.js"></script>
+  <script src="js/rental-home-page.js"></script>
+</body>
+</html>
