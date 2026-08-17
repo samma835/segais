@@ -11,7 +11,7 @@
 *{margin:0;padding:0;box-sizing:border-box}
 body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",Helvetica,Arial,sans-serif;background:#f0f2f5}
 #app{min-height:100vh;display:flex}
-.main{margin-left:200px;flex:1;padding:20px 24px;min-height:100vh}
+.main{margin-left:0;flex:1;padding:20px 24px;min-height:100vh}
 .pg-hdr{background:#fff;padding:16px 24px;border-bottom:1px solid #f0f0f0;display:flex;justify-content:space-between;align-items:center;margin:-20px -24px 16px}
 .pg-title{font-size:16px;font-weight:600;color:#262626}
 .pg-sub{font-size:13px;color:#8c8c8c;margin-top:2px}
@@ -28,7 +28,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue"
 .detail-item .v{color:#262626;word-break:break-all}
 .detail-section-title{font-size:14px;font-weight:600;color:#262626;margin:16px 0 10px;padding-bottom:8px;border-bottom:1px solid #f0f0f0}
 .mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}
-.detail-page{position:fixed;left:200px;right:0;top:0;bottom:0;background:#f0f2f5;z-index:100;overflow:auto}
+.detail-page{position:fixed;left:var(--version-nav-w,210px);right:0;top:0;bottom:0;background:#f0f2f5;z-index:100;overflow:auto}
 .detail-page-hdr{background:#e6f4ff;border-bottom:1px solid #91caff;padding:12px 24px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:2}
 .detail-page-hdr .el-button--text{color:#1677ff;font-size:14px;padding:0}
 .detail-page-title{font-size:16px;font-weight:600;color:#262626}
@@ -177,6 +177,8 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue"
         <div class="detail-block-title">订单信息</div>
         <div class="detail-kv-grid">
           <div class="detail-kv-item"><span class="k">订单号</span><span class="v mono">{{ current.orderNo }}</span></div>
+          <div class="detail-kv-item" v-if="current.orderMode === 'takeout'"><span class="k">下单人手机号</span><span class="v">{{ maskPhone(current.userPhone) || '—' }}</span></div>
+          <div class="detail-kv-item" v-if="current.orderMode === 'takeout'"><span class="k">下单时间</span><span class="v">{{ formatTime(current.createdAt) }}</span></div>
           <div class="detail-kv-item"><span class="k">计费方式</span><span class="v">{{ current.billingLabel }}</span></div>
           <div class="detail-kv-item"><span class="k">实付金额</span><span class="v">¥{{ Number(current.displayAmount != null ? current.displayAmount : current.amount).toFixed(2) }}</span></div>
           <div class="detail-kv-item"><span class="k">物品类型</span><span class="v">{{ current.itemTypeLabel }}</span></div>
@@ -361,6 +363,14 @@ new Vue({
   },
   mounted: function () {
     this.refresh();
+    var orderNo = '';
+    try {
+      orderNo = new URLSearchParams(location.search).get('orderNo') || '';
+    } catch (e) { /* ignore */ }
+    if (orderNo) {
+      var row = this.allOrders.find(function (o) { return o.orderNo === orderNo; });
+      if (row) this.openDetail(row);
+    }
   },
 });
 </script>

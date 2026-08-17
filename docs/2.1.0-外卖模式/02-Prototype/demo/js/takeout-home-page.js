@@ -1,137 +1,166 @@
-/** 我要取外卖 · 车辆列表 */
-var TAKEOUT_VEHICLE_THUMB = 'assets/rental-home/images/79793c2c8881edc44f61d25d4a32d907.png';
+/** 我要取外卖 · 租赁 Banner + 地址双态卡片（越凡逻辑） */
 
-var TAKEOUT_HOME_COPY = {
-  heroTitle: '外卖送到家，不用下楼取',
-  heroDesc: '无需接触外卖员，无人车直送房间门口，安全省心',
-  step1Desc: '选择送达房间并支付',
-  step2Desc: '将开门码备注给外卖员，扫码装货发车',
-  step3Desc: '无人车送至房间门口，到站扫码开门取走外卖',
-  tagCode: '开门码装货取货',
-  tagRoom: '送达房间门口',
-};
-
-function applyTakeoutHomeCopy() {
-  var titleEl = document.getElementById('takeout-hero-title');
-  var descEl = document.getElementById('takeout-hero-desc');
-  if (titleEl) titleEl.textContent = TAKEOUT_HOME_COPY.heroTitle;
-  if (descEl) descEl.textContent = TAKEOUT_HOME_COPY.heroDesc;
-  var s1 = document.getElementById('takeout-step1-desc');
-  var s2 = document.getElementById('takeout-step2-desc');
-  var s3 = document.getElementById('takeout-step3-desc');
-  if (s1) s1.textContent = TAKEOUT_HOME_COPY.step1Desc;
-  if (s2) s2.textContent = TAKEOUT_HOME_COPY.step2Desc;
-  if (s3) s3.textContent = TAKEOUT_HOME_COPY.step3Desc;
-  var codeTag = document.getElementById('takeout-tag-code');
-  var roomTag = document.getElementById('takeout-tag-room');
-  if (codeTag) codeTag.textContent = TAKEOUT_HOME_COPY.tagCode;
-  if (roomTag) roomTag.textContent = TAKEOUT_HOME_COPY.tagRoom;
-}
-
-function updateTakeoutPriceTag(vehicles) {
-  var priceTag = document.getElementById('takeout-tag-price');
-  if (!priceTag) return;
-  var prices = (vehicles || [])
-    .map(function (v) { return v.perDeliveryPrice; })
-    .filter(function (p) { return p != null && p > 0; });
-  if (!prices.length) {
-    priceTag.textContent = '按单计费';
+function copyTakeoutHomeText(text) {
+  if (typeof copyTakeoutText === 'function') {
+    copyTakeoutText(text, '已复制');
     return;
   }
-  var minPrice = Math.min.apply(null, prices);
-  priceTag.textContent = '¥' + formatFenToYuan(minPrice) + '/单';
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(function () {
+      if (typeof showTakeoutToast === 'function') showTakeoutToast('已复制');
+    });
+  }
 }
 
-function takeoutBusyStatusLabel(reason) {
-  if (!reason) return '使用中';
-  if (reason.indexOf('离线') >= 0) return '离线';
-  if (reason.indexOf('装货') >= 0 || reason.indexOf('配送') >= 0) return '使用中';
-  return reason;
+function buildTakeoutStandbyHintHtml() {
+  return '<div class="yuefan-standby-card" role="status" aria-label="机器人空闲中">' +
+    '<div class="yuefan-standby-left">' +
+    '<div class="yuefan-standby-title">机器人空闲中</div>' +
+    '<div class="yuefan-standby-row">' +
+    '<div class="yuefan-standby-robot" aria-hidden="true">' +
+    '<svg viewBox="0 0 48 40" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+    '<rect x="8" y="10" width="32" height="22" rx="4" stroke="#1a1a1a" stroke-width="2.2" fill="#fff"/>' +
+    '<circle cx="16" cy="20" r="2.5" fill="#1a1a1a"/><circle cx="32" cy="20" r="2.5" fill="#1a1a1a"/>' +
+    '<path d="M18 28h12" stroke="#1a1a1a" stroke-width="2" stroke-linecap="round"/>' +
+    '<circle cx="12" cy="34" r="3" fill="#1a1a1a"/><circle cx="36" cy="34" r="3" fill="#1a1a1a"/>' +
+    '<path d="M24 4v6" stroke="#1a1a1a" stroke-width="2" stroke-linecap="round"/>' +
+  '</svg></div>' +
+    '<div class="yuefan-standby-bubble">随时为您服务</div>' +
+    '</div></div>' +
+    '<div class="yuefan-standby-right">' +
+    '<span class="yuefan-standby-rocket" aria-hidden="true">🚀</span>' +
+    '<div class="yuefan-standby-go">即刻出发</div>' +
+    '</div></div>';
 }
 
-function getTakeoutOrderHref(vehicleId) {
-  var target = 'takeout-create.html?vehicleId=' + encodeURIComponent(vehicleId);
-  if (Store.isPhoneBound()) return target;
-  return 'bind-phone.html?redirect=' + encodeURIComponent(target);
+function renderTakeoutNoServiceEmpty() {
+  return '<div class="yuefan-home-empty">' +
+    '<div class="yuefan-home-empty-icon" aria-hidden="true">🤖</div>' +
+    '<p class="yuefan-home-empty-title">当前小区暂未开通外卖配送</p>' +
+    '<p class="sub">如有需求，请联系400-123-4567开通服务</p>' +
+    '</div>';
 }
 
-function renderTakeoutVehicleCard(vehicle, available) {
-  var battery = vehicle.batteryPercent != null ? vehicle.batteryPercent + '%' : '—';
-  var meta = 'SN ' + vehicle.sn + '｜电量' + battery;
-  var statusClass = available ? 'available' : 'busy';
-  var statusText = available ? '可下单' : takeoutBusyStatusLabel(vehicle.takeoutReason);
-  var cardClass = 'takeout-vehicle-card' + (available ? '' : ' is-busy');
-  var actionHtml = available
-    ? '<a class="takeout-vehicle-btn primary" href="' + getTakeoutOrderHref(vehicle.id) + '">立即下单<br>¥' + formatFenToYuan(vehicle.perDeliveryPrice) + '</a>'
-    : '<button type="button" class="takeout-vehicle-btn disabled" disabled>暂不可下单</button>';
-  return '<article class="' + cardClass + '">' +
-    '<div class="takeout-vehicle-thumb"><img src="' + TAKEOUT_VEHICLE_THUMB + '" alt="" /></div>' +
-    '<div class="takeout-vehicle-info">' +
-    '<div class="takeout-vehicle-name">' + vehicle.name + '</div>' +
-    '<div class="takeout-vehicle-meta">' + meta + '</div>' +
-    '<span class="takeout-vehicle-status ' + statusClass + '">' + statusText + '</span>' +
+function buildTakeoutServiceInfoHtml(communityId) {
+  var info = aggregateTakeoutServiceInfo(communityId);
+  var priceText = info.hasService ? info.priceText : '—';
+  var hoursText = info.hasService ? info.serviceHoursText : '—';
+  return '<div class="yuefan-home-service-box">' +
+    '<div class="yuefan-home-service-row">' +
+    '<span class="yuefan-svc-icon">¥</span>' +
+    '<span>收费标准：' + priceText + '</span>' +
     '</div>' +
-    '<div class="takeout-vehicle-action">' + actionHtml + '</div>' +
-    '</article>';
+    '<div class="yuefan-home-service-row">' +
+    '<span class="yuefan-svc-icon yuefan-svc-icon-clock">⏱</span>' +
+    '<span>服务时段：' + hoursText + '</span>' +
+    '</div>' +
+    '</div>';
+}
+
+function buildTakeoutUsageGuideHtml() {
+  return '<a href="javascript:void(0)" class="yuefan-home-guide" id="yuefan-usage-guide">' +
+    '使用指南 <span class="yuefan-guide-q" aria-hidden="true">?</span></a>';
+}
+
+function bindTakeoutUsageGuide() {
+  var guide = document.getElementById('yuefan-usage-guide');
+  if (!guide) return;
+  guide.onclick = function () {
+    if (typeof openTakeoutUsageGuideSheet === 'function') openTakeoutUsageGuideSheet();
+  };
+}
+
+function renderTakeoutUnboundCard(communityId, hasService) {
+  return (hasService ? buildTakeoutStandbyHintHtml() : '') +
+    '<div class="yuefan-home-card">' +
+    '<div class="yuefan-home-bind-row">' +
+    '<div class="yuefan-home-bind-copy">' +
+    '<p class="yuefan-home-bind-line1">不想下楼取<span class="yuefan-accent-orange">外卖</span></p>' +
+    '<p class="yuefan-home-bind-line2">机器人 <em>3分钟</em> 送外卖上楼</p>' +
+    '</div>' +
+    '<a href="takeout-address-edit.html" class="yuefan-home-bind-pill-btn">绑定地址 &gt;</a>' +
+    '</div>' +
+    buildTakeoutServiceInfoHtml(communityId) +
+    buildTakeoutUsageGuideHtml() +
+    '</div>';
+}
+
+function renderTakeoutBoundCard(communityId, hasService) {
+  var cabinetCode = getUserCabinetCode() || '—';
+  var copyText = buildRiderCopyText(cabinetCode);
+  var copyIcon = typeof antIcon === 'function' ? antIcon('copy-outlined', 14) : '';
+  return (hasService ? buildTakeoutStandbyHintHtml() : '') +
+    '<div class="yuefan-home-card">' +
+    '<div class="yuefan-home-code-head">' +
+    '<span class="yuefan-home-code-label">机器人配送码：</span>' +
+    '<a href="takeout-address-list.html" class="yuefan-home-addr-link">地址管理 &gt;</a>' +
+    '</div>' +
+    '<div class="yuefan-home-code-box">' +
+    '<div class="yuefan-home-code-text">' + copyText + '</div>' +
+    '<button type="button" class="yuefan-home-copy-btn" id="btn-copy-rider-code">' + copyIcon + '复制</button>' +
+    '</div>' +
+    buildTakeoutServiceInfoHtml(communityId) +
+    buildTakeoutUsageGuideHtml() +
+    '</div>';
+}
+
+function renderTakeoutYuefanCard(communityId) {
+  var root = document.getElementById('takeout-yuefan-root');
+  if (!root) return;
+  var hasService = typeof Store !== 'undefined' && Store.communityHasTakeoutService
+    ? Store.communityHasTakeoutService(communityId)
+    : false;
+  if (!hasService) {
+    root.innerHTML = renderTakeoutNoServiceEmpty();
+    return;
+  }
+  var hasAddress = TakeoutAddressStore.hasAny(communityId);
+  root.innerHTML = hasAddress
+    ? renderTakeoutBoundCard(communityId, true)
+    : renderTakeoutUnboundCard(communityId, true);
+
+  var copyBtn = document.getElementById('btn-copy-rider-code');
+  if (copyBtn) {
+    copyBtn.onclick = function () {
+      copyTakeoutHomeText(buildRiderCopyText(getUserCabinetCode()));
+    };
+  }
+  bindTakeoutUsageGuide();
+}
+
+function renderTakeoutHomeBanner(communityId) {
+  var bannerRoot = document.getElementById('takeout-banner-root');
+  if (!bannerRoot || typeof renderTakeoutSceneBannerHtml !== 'function') return;
+  bannerRoot.innerHTML = renderTakeoutSceneBannerHtml(communityId);
 }
 
 function initTakeoutHomePage() {
+  try {
+    var params = new URLSearchParams(location.search);
+    var communityParam = params.get('community');
+    if (communityParam) Store.setCommunityId(communityParam);
+  } catch (e) { /* ignore */ }
+
   if (!Store.getCommunityId()) Store.setCommunityId('c1');
+  if (!Store.isPhoneBound() && MOCK.userPhone) {
+    Store.setPhoneBound(MOCK.userPhone);
+  }
   var community = Store.getCommunity();
   if (!community) {
     Store.setCommunityId('c1');
     community = Store.getCommunity();
   }
-  applyTakeoutHomeCopy();
-  Store.seedTakeoutDemoOrders();
 
-  var vehicles = Store.getTakeoutVehicles(community.id).slice();
-  updateTakeoutPriceTag(vehicles);
+  renderTakeoutHomeBanner(community.id);
+  renderTakeoutYuefanCard(community.id);
 
   var tipEl = document.getElementById('takeout-tip');
-  if (!vehicles.length) {
-    if (tipEl) {
-      tipEl.style.display = 'block';
-      tipEl.textContent = '当前暂无已完整配置（外卖模式、配送单价、放置点）的可下单车辆，请联系运营在设备列表「模式设置」中配置。';
-    }
-  } else if (!Store.canCreateTakeoutOrder(community.id)) {
-    if (tipEl) {
-      tipEl.style.display = 'block';
-      tipEl.textContent = '当前车辆均忙碌或暂不可用，请稍后再试。';
-    }
-  } else if (tipEl) {
-    tipEl.style.display = 'none';
-  }
-
-  renderTakeoutVehicleList(community.id, vehicles);
-}
-
-function renderTakeoutVehicleList(communityId, prefetched) {
-  var listEl = document.getElementById('vehicle-list');
-  var countEl = document.getElementById('vehicle-count');
-  if (!listEl || !countEl) return;
-  var vehicles = prefetched ? prefetched.slice() : Store.getTakeoutVehicles(communityId).slice();
-  var availableList = [];
-  var busyList = [];
-  vehicles.forEach(function (v) {
-    var canOrder = v.takeoutAvailable && Store.canCreateTakeoutOrder(communityId, v.id);
-    if (canOrder) availableList.push(v);
-    else busyList.push(v);
-  });
-  countEl.textContent = availableList.length ? availableList.length + ' 辆可下单' : vehicles.length ? '暂无空闲' : '';
-  if (!vehicles.length) {
-    listEl.innerHTML = '<div class="takeout-vehicle-empty"><h3>暂无外卖车辆</h3><p>本小区暂未开通外卖配送</p></div>';
-    return;
-  }
-  var html = '';
-  availableList.forEach(function (v) {
-    html += renderTakeoutVehicleCard(v, true);
-  });
-  busyList.forEach(function (v) {
-    html += renderTakeoutVehicleCard(v, false);
-  });
-  listEl.innerHTML = html;
+  if (tipEl) tipEl.style.display = 'none';
 }
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initTakeoutHomePage);
 else initTakeoutHomePage();
+
+window.addEventListener('pageshow', function (e) {
+  if (e.persisted) initTakeoutHomePage();
+});

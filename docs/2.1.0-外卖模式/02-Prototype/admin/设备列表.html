@@ -11,7 +11,7 @@
 *{margin:0;padding:0;box-sizing:border-box}
 body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",Helvetica,Arial,sans-serif;background:#f0f2f5}
 #app{min-height:100vh;display:flex}
-.main{margin-left:200px;flex:1;padding:20px 24px;min-height:100vh}
+.main{flex:1;padding:20px 24px;min-height:100vh}
 .pg-hdr{background:#fff;padding:16px 24px;border-bottom:1px solid #f0f0f0;display:flex;justify-content:space-between;align-items:center}
 .pg-title{font-size:16px;font-weight:600;color:#262626}
 .pg-sub{font-size:13px;color:#8c8c8c;margin-top:2px}
@@ -215,7 +215,13 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue"
 </div>
 <div class="bm-price" v-if="opt.id==='takeout' && dlg.modes.indexOf('takeout')>=0">
 <div class="bm-price-label">单次配送单价（元）<span style="color:#f5222d">*</span></div>
-<el-input v-model="dlg.takeoutYuan" placeholder="0.01～999.99" size="small" @click.native.stop></el-input>
+<el-input v-model="dlg.takeoutYuan" placeholder="0～999.99" size="small" @click.native.stop></el-input>
+<div class="bm-price-label" style="margin-top:10px">服务时段 <span style="color:#f5222d">*</span></div>
+<div style="display:flex;gap:8px;align-items:center">
+<el-input v-model="dlg.takeoutServiceStart" placeholder="09:00" size="small" style="width:100px" @click.native.stop></el-input>
+<span>至</span>
+<el-input v-model="dlg.takeoutServiceEnd" placeholder="20:00" size="small" style="width:100px" @click.native.stop></el-input>
+</div>
 <div class="bm-price-label" style="margin-top:10px">外卖放置点 <span style="color:#f5222d">*</span></div>
 <el-select v-model="dlg.takeoutPlacementPointId" placeholder="请选择停靠点" size="small" style="width:100%" @click.native.stop>
 <el-option v-for="sp in dlg.stopPointOptions" :key="sp.id" :label="sp.label" :value="sp.id"></el-option>
@@ -264,7 +270,7 @@ new Vue({
       s: { devType:'', sn: '', nameKw: '', modelKw: '', station: '', vendorKw: '' },
       stations: ['阳光小区站点','星河湾站点','中央公园站点','科技园站点','大学城站点'],
       modeOptions: BUSINESS_MODE_OPTIONS,
-      dlg: { visible: false, sn: '', station: '', modes: [], stopYuan: '', takeoutYuan: '', takeoutPlacementPointId: '', stopPointOptions: [] },
+      dlg: { visible: false, sn: '', station: '', modes: [], stopYuan: '', takeoutYuan: '', takeoutPlacementPointId: '', takeoutServiceStart: '09:00', takeoutServiceEnd: '20:00', stopPointOptions: [] },
       showAdd: false,
       snRegistry: {
         'SN-DEMO-WH-001': { devType: '整车', model: 'T9-标准整车', vendor: '厂商A-智行科技', template: '' },
@@ -411,22 +417,26 @@ new Vue({
       this.dlg.stopYuan = row.stopPointUnitPrice != null ? formatFenToYuan(row.stopPointUnitPrice) : '';
       this.dlg.takeoutYuan = row.perDeliveryPrice != null ? formatFenToYuan(row.perDeliveryPrice) : '';
       this.dlg.takeoutPlacementPointId = row.takeoutPlacementPointId || '';
+      this.dlg.takeoutServiceStart = row.takeoutServiceStart || '09:00';
+      this.dlg.takeoutServiceEnd = row.takeoutServiceEnd || '20:00';
       this.dlg.stopPointOptions = adminGetStopPointOptions(row.station);
       this.dlg.visible = true;
     },
     saveModes: function() {
       var row = this.raw.find(function(r) { return r.sn === this.dlg.sn; }.bind(this));
       if (!row) return;
-      var errors = validateBusinessModeForm(this.dlg.modes, this.dlg.stopYuan, this.dlg.takeoutYuan, this.dlg.takeoutPlacementPointId);
+      var errors = validateBusinessModeForm(this.dlg.modes, this.dlg.stopYuan, this.dlg.takeoutYuan, this.dlg.takeoutPlacementPointId, this.dlg.takeoutServiceStart, this.dlg.takeoutServiceEnd);
       if (errors.length) { this.$message.error(errors[0]); return; }
       var check = checkBusinessModeConfig(adminDeviceToVehicle(row), this.dlg.modes, { requireLeader: false });
       if (!check.allowed) { this.$message.error(check.reasons.join('；')); return; }
-      var patch = buildBusinessModePatch(this.dlg.modes, this.dlg.stopYuan, this.dlg.takeoutYuan, this.dlg.takeoutPlacementPointId);
+      var patch = buildBusinessModePatch(this.dlg.modes, this.dlg.stopYuan, this.dlg.takeoutYuan, this.dlg.takeoutPlacementPointId, this.dlg.takeoutServiceStart, this.dlg.takeoutServiceEnd);
       adminSaveDeviceModes(this.dlg.sn, patch);
       row.supportedBusinessModes = patch.supportedBusinessModes.slice();
       row.stopPointUnitPrice = patch.stopPointUnitPrice;
       row.perDeliveryPrice = patch.perDeliveryPrice;
       row.takeoutPlacementPointId = patch.takeoutPlacementPointId;
+      row.takeoutServiceStart = patch.takeoutServiceStart;
+      row.takeoutServiceEnd = patch.takeoutServiceEnd;
       this.pushAuditLog(row.sn, '模式设置', '运营模式：' + patch.supportedBusinessModes.map(businessModeLabel).join('、') + (patch.takeoutPlacementPointId ? '；放置点：' + patch.takeoutPlacementPointId : ''));
       this.dlg.visible = false;
       this.$message.success('运营模式已保存');

@@ -406,21 +406,19 @@ const Store = {
 
   getTakeoutVehicles(communityId) {
     if (!communityId) return [];
-    var activeStatuses = ['pending_pay', 'paying', 'pending_load', 'pending_depart', 'delivering', 'pending_pickup'];
+    var activeStatuses = ['delivering', 'pending_pickup'];
     var activeOrders = this.getOrders().filter(function (o) {
       return o.communityId === communityId && o.businessType === 'takeout' && activeStatuses.indexOf(o.status) >= 0;
     });
     var busyIds = new Set(activeOrders.map(function (o) { return o.vehicleId; }));
     return getVehicles(communityId)
       .map(function (base) { return Store.getVehicleState(base.id) || base; })
-      .filter(function (v) { return vehicleTakeoutListEligible(communityId, v); })
+      .filter(function (v) { return vehicleTakeoutConfigured(communityId, v); })
       .map(function (base) {
         if (busyIds.has(base.id)) {
-          var busyOrder = activeOrders.find(function (o) { return o.vehicleId === base.id; });
           return Object.assign({}, base, {
             takeoutAvailable: false,
             takeoutReason: '使用中',
-            activeTakeoutOrderNo: busyOrder ? busyOrder.orderNo : '',
           });
         }
         if (base.online === false) {
@@ -437,83 +435,139 @@ const Store = {
       });
   },
 
-  canCreateTakeoutOrder(communityId, vehicleId) {
-    if (vehicleId) {
-      var vehicle = this.getVehicleState(vehicleId);
-      return vehicleTakeoutListEligible(communityId, vehicle);
-    }
-    return this.getTakeoutVehicles(communityId).some(function (v) { return v.takeoutAvailable; });
+  communityHasTakeoutService(communityId) {
+    return getCommunityTakeoutVehicles(communityId).length > 0;
   },
 
-  createTakeoutOrder(payload) {
-    var community = this.getCommunity();
-    var vehicle = this.getVehicleState(payload.vehicleId);
-    if (!vehicle || !vehicleSupportsMode(vehicle, 'takeout')) throw new Error('车辆不可用');
-    if (!vehicle.perDeliveryPrice || vehicle.perDeliveryPrice <= 0) throw new Error('车辆未配置外卖配送价格');
-    var placement = getTakeoutPlacementPoint(community.id, vehicle);
+  findVehicleBySn(sn) {
+    var found = null;
+    ['c1', 'c2', 'c3', 'c4', 'c5'].forEach(function (cid) {
+      getVehicles(cid).forEach(function (v) {
+        if (v.sn === sn) found = Store.getVehicleState(v.id) || v;
+      });
+    });
+    return found;
+  },
+
+  createTakeoutOrderOnDepart(session) {
+    var vehicle = this.findVehicleBySn(session.sn);
+    if (!vehicle) throw new Error('车辆不存在');
+    var communityId = session.address.communityId;
+    var community = (MOCK.communities || []).find(function (c) { return c.id === communityId; });
+    var placement = getTakeoutPlacementPoint(communityId, vehicle);
     if (!placement) throw new Error('未配置外卖放置点');
-    var list = this.getTakeoutVehicles(community.id);
-    var row = list.find(function (v) { return v.id === payload.vehicleId; });
-    if (!row || !row.takeoutAvailable) throw new Error('车辆忙碌');
-    var amountFen = vehicle.perDeliveryPrice || 0;
+    var amountFen = vehicle.perDeliveryPrice != null ? vehicle.perDeliveryPrice : 0;
     var orderNo = 'TO' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + String(Date.now()).slice(-6);
+    var now = new Date().toISOString();
     var order = {
       businessType: 'takeout',
+      orderMode: 'takeout',
       orderNo: orderNo,
-      communityId: community.id,
+      communityId: communityId,
       vehicleId: vehicle.id,
       vehicleSn: vehicle.sn,
       vehicleName: vehicle.name,
       placementPoint: JSON.parse(JSON.stringify(placement)),
-      destinationRoom: payload.destinationRoom,
-      addressText: community.name + ' ' + payload.destinationRoom.buildingName + payload.destinationRoom.unitName + payload.destinationRoom.roomName,
+      destinationRoom: JSON.parse(JSON.stringify(session.address.destinationRoom)),
+      addressText: session.address.addressText,
+      recipientName: session.address.recipientName,
+      recipientPhone: session.address.recipientPhone,
+      addressId: session.address.id,
+      userPhone: session.address.accountPhone || this.getBoundPhone(),
+      cabinetCode: session.code,
+      openCode: session.code,
       amount: amountFen / 100,
       amountFen: amountFen,
-      status: 'pending_pay',
-      openCode: null,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
+      status: 'delivering',
+      payStatus: 'unpaid',
+      paidAt: null,
+      payNo: null,
+      createdAt: now,
+      departedAt: now,
+      updatedAt: now,
+      operationLogs: [],
     };
+    this.appendTakeoutOpLog(order, {
+      event: '装货发车',
+      operatorRole: 'rider',
+      remark: '骑手关门发车，订单创建；车辆 ' + vehicle.sn,
+    });
     this.upsertOrder(order);
-    return order;
-  },
-
-  payTakeoutOrder(orderNo) {
-    var order = this.getOrder(orderNo);
-    if (!order || order.businessType !== 'takeout') return null;
-    order.status = 'pending_load';
-    order.paidAt = new Date().toISOString();
-    order.openCode = generateOpenCode();
-    order.payNo = '4200001906202412' + String(Date.now()).slice(-10);
-    order.payStatus = 'success';
-    order.updatedAt = new Date().toISOString();
-    this.upsertOrder(order);
-    this.setVehicleState(order.vehicleId, {
-      deviceStatus: 'loading_in_progress',
+    this.setVehicleState(vehicle.id, {
+      deviceStatus: 'delivery_in_progress',
       activeBusinessMode: 'takeout',
       rentalOccupied: false,
     });
     return order;
   },
 
+  payTakeoutOrderAtPickup(orderNo) {
+    var order = this.getOrder(orderNo);
+    if (!order || order.businessType !== 'takeout') return { ok: false, message: '订单不存在' };
+    if (order.status !== 'pending_pickup') return { ok: false, message: '当前状态不可支付' };
+    if (order.payStatus === 'success') return { ok: true, order: order };
+    order.payStatus = 'success';
+    order.paidAt = new Date().toISOString();
+    order.payNo = '4200001906202412' + String(Date.now()).slice(-10);
+    order.updatedAt = order.paidAt;
+    this.appendTakeoutOpLog(order, {
+      event: '取货支付',
+      operatorRole: 'user',
+      remark: '支付 ¥' + formatTakeoutAmountYuan(order),
+    });
+    this.upsertOrder(order);
+    return { ok: true, order: order };
+  },
+
   getActiveTakeoutOrderBySn(sn) {
-    var active = ['pending_load', 'delivering', 'pending_pickup'];
+    var active = ['delivering', 'pending_pickup'];
     return this.getOrders().find(function (o) {
       return o.businessType === 'takeout' && o.vehicleSn === sn && active.indexOf(o.status) >= 0;
     }) || null;
   },
 
-  resolveVehicleScan(sn, userId) {
+  resolveVehicleScan(sn, userId, scene) {
     var order = this.getActiveTakeoutOrderBySn(sn);
-    if (!order) return { type: 'none', message: '当前车辆暂无进行中的外卖订单' };
-    if (order.status === 'pending_load') return { type: 'load', order: order };
-    if (order.status === 'pending_pickup') {
-      var isOwner = userId === 'owner' || (MOCK.userPhone && Store.getBoundPhone() === MOCK.userPhone);
-      if (isOwner) return { type: 'detail', order: order };
-      return { type: 'pickup', order: order };
+    if (order) {
+      if (order.status === 'delivering') {
+        return { type: 'delivering', order: order };
+      }
+      if (order.status === 'pending_pickup') {
+        if (scene === 'pickup') return { type: 'pickup', order: order };
+        var boundPhone = this.getBoundPhone();
+        var owner = userId === 'owner' || (boundPhone && (order.userPhone === boundPhone || order.recipientPhone === boundPhone));
+        if (owner) return { type: 'detail', order: order };
+        return { type: 'pickup', order: order };
+      }
     }
-    if (order.status === 'delivering') return { type: 'delivering', order: order };
-    return { type: 'none', message: '当前车辆暂无进行中的外卖订单' };
+    return { type: 'yuefan_load', sn: sn };
+  },
+
+  openRiderLoadDoor(sn, address, code) {
+    if (!this.isPhoneBound()) return { ok: false, message: '请先绑定手机号' };
+    if (!verifyCabinetCode(code, address.cabinetCode)) {
+      return { ok: false, message: '开门码不正确' };
+    }
+    setRiderLoadSession({
+      sn: sn,
+      code: code,
+      address: address,
+      doorOpenAt: new Date().toISOString(),
+    });
+    return { ok: true };
+  },
+
+  closeRiderLoadDoor(sn, auto) {
+    if (!this.isPhoneBound()) return { ok: false, message: '请先绑定手机号' };
+    var session = getRiderLoadSession();
+    if (!session || session.sn !== sn) return { ok: false, message: '装货会话已失效，请重新扫码开门' };
+    try {
+      var order = this.createTakeoutOrderOnDepart(session);
+      setRiderLoadSession(null);
+      return { ok: true, order: order, auto: !!auto };
+    } catch (e) {
+      return { ok: false, message: (e && e.message) ? e.message : '发车失败，请重试' };
+    }
   },
 
   appendTakeoutOpLog(order, entry) {
@@ -535,7 +589,10 @@ const Store = {
     var order = this.getOrder(orderNo);
     if (!order) return { ok: false, message: '订单不存在' };
     if (!this.isPhoneBound()) return { ok: false, message: '请先绑定手机号' };
-    if (options.verifyCode && String(options.code || '').trim() !== String(order.openCode || '')) {
+    if (scene === 'pickup' && order.status === 'pending_pickup' && order.payStatus !== 'success') {
+      return { ok: false, message: '请先完成支付' };
+    }
+    if (options.verifyCode && !verifyTakeoutOpenCode(order, options.code)) {
       return { ok: false, message: '开门码不正确' };
     }
     order.doorOpenAt = new Date().toISOString();
@@ -545,7 +602,7 @@ const Store = {
       event: scene === 'load' ? '装货开门' : '取货开门',
       operatorRole: scene === 'load' ? 'rider' : 'user',
       scene: scene,
-      remark: '车辆 ' + (order.vehicleSn || '—') + (options.verifyCode ? '；开门码已校验' : '；免校验开门码'),
+      remark: '车辆 ' + (order.vehicleSn || '—') + (options.verifyCode ? '；手机号后四位已校验' : ''),
     });
     this.upsertOrder(order);
     return { ok: true, order: order };
@@ -557,12 +614,8 @@ const Store = {
     if (!this.isPhoneBound()) return { ok: false, message: '请先绑定手机号' };
     order.doorCloseAt = new Date().toISOString();
     order.updatedAt = order.doorCloseAt;
-    if (scene === 'load' && order.status === 'pending_load') {
-      order.status = 'delivering';
-      order.departedAt = order.doorCloseAt;
-      this.setVehicleState(order.vehicleId, { deviceStatus: 'delivery_in_progress', activeBusinessMode: 'takeout' });
-    }
     if (scene === 'pickup' && order.status === 'pending_pickup') {
+      if (order.payStatus !== 'success') return { ok: false, message: '请先完成支付' };
       order.status = 'completed';
       order.completedAt = order.doorCloseAt;
       order.pickupType = auto ? 'auto_close' : 'manual';
@@ -579,53 +632,67 @@ const Store = {
     return { ok: true, order: order };
   },
 
-  /** 配送中提前取出：仅迁移为待取货（不开门） */
-  markEarlyPickup(orderNo) {
+  markTakeoutArrived(orderNo, options) {
+    options = options || {};
     var order = this.getOrder(orderNo);
-    if (!order || order.businessType !== 'takeout') return { ok: false, message: '订单不存在' };
-    if (order.status !== 'delivering') return { ok: false, message: '当前状态不支持提前取出' };
-    if (!this.isPhoneBound()) return { ok: false, message: '请先绑定手机号' };
-    var now = new Date().toISOString();
+    if (!order || order.status !== 'delivering') return { ok: false, message: '状态不匹配' };
     order.status = 'pending_pickup';
-    order.arrivedAt = now;
-    order.earlyPickup = true;
-    order.updatedAt = now;
+    order.arrivedAt = new Date().toISOString();
+    order.updatedAt = order.arrivedAt;
+    if (options.earlyPickup) order.earlyPickup = true;
     this.appendTakeoutOpLog(order, {
-      event: '提前取出',
-      operatorRole: 'user',
-      remark: '配送中提前取出，订单进入待取货',
+      event: options.earlyPickup ? '提前取出' : '车辆到站',
+      operatorRole: options.earlyPickup ? 'user' : 'system',
+      remark: options.earlyPickup
+        ? '配送中提前开门取货，订单进入待取货'
+        : '车辆到达送达点',
+      auto: !options.earlyPickup,
     });
     this.upsertOrder(order);
-    return { ok: true, order: this.getOrder(orderNo) };
+    return { ok: true, order: order };
   },
 
-  /** 订单详情·配送中提前取出：进入待取货并开门（不校验开门码） */
-  earlyPickupTakeoutOrder(orderNo) {
-    var res = this.markEarlyPickup(orderNo);
-    if (!res.ok) return res;
-    var openRes = this.openTakeoutDoor(orderNo, 'pickup', { verifyCode: false });
-    if (!openRes.ok) return openRes;
-    return { ok: true, order: this.getOrder(orderNo) };
+  requestTakeoutEarlyPickup(orderNo, code) {
+    var order = this.getOrder(orderNo);
+    if (!order || order.businessType !== 'takeout') return { ok: false, message: '订单不存在' };
+    if (order.status !== 'delivering') return { ok: false, message: '当前状态不可提前取出' };
+    if (!verifyTakeoutOpenCode(order, code)) return { ok: false, message: '手机号后四位不正确' };
+    return this.markTakeoutArrived(orderNo, { earlyPickup: true });
   },
 
   seedTakeoutDemoOrders() {
-    var now = Date.now();
+    /* 仅保留兼容入口；不再自动写入演示地址，避免首页无法展示未绑地址态 */
+  },
+
+  /** 骑手装货等演示路径：确保存在可匹配的演示地址 */
+  ensureTakeoutDemoAddress(communityId) {
+    if (typeof TakeoutAddressStore === 'undefined') return;
+    communityId = communityId || this.getCommunityId() || 'c1';
+    if (TakeoutAddressStore.hasAny(communityId)) return;
+    TakeoutAddressStore.save({
+      communityId: communityId,
+      recipientName: '演示用户',
+      recipientPhone: this.getBoundPhone() || MOCK.userPhone,
+      buildingId: 'b3',
+      unitId: 'u1',
+      roomId: 'r1202',
+      destinationRoom: { buildingName: '3栋', unitName: '1单元', roomName: '1202' },
+      addressText: '阳光花园 3栋1单元1202',
+      isDefault: true,
+    });
   },
 
   ensureScanDemoOrder(sn, status) {
-    status = status || 'pending_load';
+    status = status || 'delivering';
     var active = this.getActiveTakeoutOrderBySn(sn);
     if (active) return active;
-    var demoNo = sn === 'YF001' ? 'TO20260806001' : ('TO-DEMO-' + sn);
-    var vehicle = null;
-    ['c1','c2','c3'].forEach(function (cid) {
-      getVehicles(cid).forEach(function (v) { if (v.sn === sn) vehicle = v; });
-    });
-    if (!vehicle) vehicle = { id: 'v6', sn: sn, name: '越凡-YF001' };
-    var openCode = status === 'pending_pickup' ? '5520' : '0120';
+    var vehicle = this.findVehicleBySn(sn) || { id: 'v6', sn: sn, name: '越凡-YF001', perDeliveryPrice: 0 };
+    var cabinetCode = getUserCabinetCode() || '1454';
+    var now = Date.now();
     var order = {
       businessType: 'takeout',
-      orderNo: demoNo,
+      orderMode: 'takeout',
+      orderNo: sn === 'YF001' ? 'TO20260806002' : ('TO-DEMO-' + sn),
       communityId: 'c1',
       vehicleId: vehicle.id,
       vehicleSn: sn,
@@ -634,24 +701,32 @@ const Store = {
       destinationRoom: { buildingName: '3栋', unitName: '1单元', roomName: '1202' },
       addressText: '阳光花园 3栋1单元1202',
       userPhone: typeof MOCK !== 'undefined' ? MOCK.userPhone : '',
-      amount: 5,
-      amountFen: 500,
+      cabinetCode: cabinetCode,
+      openCode: cabinetCode,
+      amount: (vehicle.perDeliveryPrice || 0) / 100,
+      amountFen: vehicle.perDeliveryPrice || 0,
       status: status,
-      openCode: openCode,
+      payStatus: status === 'pending_pickup' ? 'unpaid' : 'unpaid',
       createdAt: new Date(now - 600000).toISOString(),
-      paidAt: new Date(now - 580000).toISOString(),
-      payNo: '42000019062024129999000001',
-      payStatus: 'success',
+      departedAt: new Date(now - 580000).toISOString(),
       updatedAt: new Date(now - 580000).toISOString(),
+      operationLogs: [],
     };
-    if (status === 'pending_pickup') order.arrivedAt = new Date(now - 60000).toISOString();
+    if (status === 'pending_pickup') {
+      order.arrivedAt = new Date(now - 60000).toISOString();
+    }
+    if (status === 'completed') {
+      order.payStatus = 'success';
+      order.paidAt = new Date(now - 50000).toISOString();
+      order.payNo = '42000019062024129999000001';
+      order.completedAt = new Date(now - 30000).toISOString();
+    }
     this.upsertOrder(order);
     return order;
   },
 };
 
 Store.seedDemoOrders();
-Store.seedTakeoutDemoOrders();
 
 if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('seed') === '1') {
   if (!Store.getCommunityId()) Store.setCommunityId('c1');

@@ -11,7 +11,7 @@ var BUSINESS_MODE_LABEL = {
   takeout: '外卖',
 };
 
-var PRICE_MIN_FEN = 1;
+var PRICE_MIN_FEN = 0;
 var PRICE_MAX_FEN = 99999;
 
 function normalizeSupportedModes(vehicleOrModes) {
@@ -54,8 +54,26 @@ function parseYuanToFen(yuan) {
 
 function validatePriceYuan(yuan) {
   if (parseYuanToFen(yuan) == null) {
-    return '单价须在 0.01～999.99 元之间，最多两位小数';
+    return '单价须在 0～999.99 元之间，最多两位小数';
   }
+  return '';
+}
+
+function parseServiceTime(value) {
+  var s = String(value == null ? '' : value).trim();
+  if (!/^\d{2}:\d{2}$/.test(s)) return null;
+  var parts = s.split(':');
+  var h = Number(parts[0]);
+  var m = Number(parts[1]);
+  if (h < 0 || h > 23 || m < 0 || m > 59) return null;
+  return s;
+}
+
+function validateTakeoutServiceHours(start, end) {
+  var s = parseServiceTime(start);
+  var e = parseServiceTime(end);
+  if (!s || !e) return '服务时段格式须为 HH:mm';
+  if (s >= e) return '服务结束时间须晚于开始时间';
   return '';
 }
 
@@ -70,7 +88,6 @@ function getVehiclePerDeliveryPrice(vehicle) {
   return vehicle.perDeliveryPrice != null ? vehicle.perDeliveryPrice : null;
 }
 
-/** 进行中履约模式：express / rental / takeout；无履约则为 null */
 function resolveActiveBusinessMode(vehicle) {
   if (!vehicle) return null;
   if (vehicle.activeBusinessMode) return vehicle.activeBusinessMode;
@@ -117,7 +134,7 @@ function checkBusinessModeConfig(vehicle, nextModes, options) {
   return { allowed: reasons.length === 0, reasons: reasons };
 }
 
-function validateBusinessModeForm(modes, stopYuan, takeoutYuan, takeoutPlacementPointId) {
+function validateBusinessModeForm(modes, stopYuan, takeoutYuan, takeoutPlacementPointId, takeoutServiceStart, takeoutServiceEnd) {
   var errors = [];
   var normalized = normalizeSupportedModes(modes);
   if (!normalized.length) errors.push('请至少选择一种运营模式');
@@ -129,17 +146,21 @@ function validateBusinessModeForm(modes, stopYuan, takeoutYuan, takeoutPlacement
     var takeoutErr = validatePriceYuan(takeoutYuan);
     if (takeoutErr) errors.push('单次配送单价：' + takeoutErr);
     if (!takeoutPlacementPointId) errors.push('请选择外卖放置点');
+    var hoursErr = validateTakeoutServiceHours(takeoutServiceStart, takeoutServiceEnd);
+    if (hoursErr) errors.push('服务时段：' + hoursErr);
   }
   return errors;
 }
 
-function buildBusinessModePatch(modes, stopYuan, takeoutYuan, takeoutPlacementPointId) {
+function buildBusinessModePatch(modes, stopYuan, takeoutYuan, takeoutPlacementPointId, takeoutServiceStart, takeoutServiceEnd) {
   var normalized = normalizeSupportedModes(modes);
   return {
     supportedBusinessModes: normalized,
     stopPointUnitPrice: normalized.indexOf('rental') >= 0 ? parseYuanToFen(stopYuan) : null,
     perDeliveryPrice: normalized.indexOf('takeout') >= 0 ? parseYuanToFen(takeoutYuan) : null,
     takeoutPlacementPointId: normalized.indexOf('takeout') >= 0 ? (takeoutPlacementPointId || null) : null,
+    takeoutServiceStart: normalized.indexOf('takeout') >= 0 ? parseServiceTime(takeoutServiceStart) : null,
+    takeoutServiceEnd: normalized.indexOf('takeout') >= 0 ? parseServiceTime(takeoutServiceEnd) : null,
   };
 }
 
@@ -152,68 +173,3 @@ function getRentableVehicles(communityId) {
     return vehicleSupportsMode(v, 'rental');
   });
 }
-
-/** 移动端 Sheet（workbench 等页共用；若 mobile-sheet.js 未加载则由此兜底） */
-(function initDemoMobileSheet() {
-  if (typeof window.showMobileSheet === 'function') return;
-
-  function showMobileConfirm(options) {
-    var overlay = document.createElement('div');
-    overlay.className = 'overlay-sheet';
-    overlay.innerHTML =
-      '<div class="modal-sheet" role="dialog" aria-modal="true">' +
-      '<h3>' + (options.title || '提示') + '</h3>' +
-      '<p>' + (options.message || '') + '</p>' +
-      '<div class="modal-sheet-actions">' +
-      '<button type="button" class="sheet-btn sheet-btn-confirm" id="sheet-confirm">' +
-      (options.confirmText || '确定') +
-      '</button>' +
-      '<button type="button" class="sheet-btn sheet-btn-cancel" id="sheet-cancel">' +
-      (options.cancelText || '取消') +
-      '</button></div></div>';
-    document.body.appendChild(overlay);
-    function close() { overlay.remove(); }
-    overlay.addEventListener('click', function (e) { if (e.target === overlay) close(); });
-    overlay.querySelector('#sheet-cancel').addEventListener('click', close);
-    overlay.querySelector('#sheet-confirm').addEventListener('click', function () {
-      if (options.onConfirm) {
-        var result = options.onConfirm(overlay.querySelector('.modal-sheet'));
-        if (result === false) return;
-      }
-      close();
-    });
-  }
-
-  function showMobileSheet(options) {
-    var overlay = document.createElement('div');
-    overlay.className = 'overlay-sheet';
-    overlay.innerHTML =
-      '<div class="modal-sheet modal-sheet-tall" role="dialog" aria-modal="true">' +
-      '<h3>' + (options.title || '提示') + '</h3>' +
-      '<div class="modal-sheet-body" id="sheet-body"></div>' +
-      '<div class="modal-sheet-actions">' +
-      '<button type="button" class="sheet-btn sheet-btn-confirm" id="sheet-confirm">' +
-      (options.confirmText || '确定') +
-      '</button>' +
-      (options.cancelText === '' ? '' : '<button type="button" class="sheet-btn sheet-btn-cancel" id="sheet-cancel">' + (options.cancelText || '取消') + '</button>') +
-      '</div></div>';
-    document.body.appendChild(overlay);
-    var bodyEl = overlay.querySelector('#sheet-body');
-    if (options.contentHtml) bodyEl.innerHTML = options.contentHtml;
-    function close() { overlay.remove(); }
-    overlay.addEventListener('click', function (e) { if (e.target === overlay) close(); });
-    var cancelBtn = overlay.querySelector('#sheet-cancel');
-    if (cancelBtn) cancelBtn.addEventListener('click', close);
-    if (options.onOpen) options.onOpen(bodyEl);
-    overlay.querySelector('#sheet-confirm').addEventListener('click', function () {
-      if (options.onConfirm) {
-        var result = options.onConfirm(bodyEl);
-        if (result === false) return;
-      }
-      close();
-    });
-  }
-
-  window.showMobileConfirm = showMobileConfirm;
-  window.showMobileSheet = showMobileSheet;
-})();

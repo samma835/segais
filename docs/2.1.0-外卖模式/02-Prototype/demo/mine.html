@@ -44,6 +44,11 @@
                 <span class="menu-extra" id="bind-phone">未绑定</span>
                 <span class="menu-arrow" id="phone-arrow"></span>
               </div>
+              <a href="takeout-address-list.html" class="menu-item">
+                <span class="menu-icon" id="m2"></span>
+                <span class="menu-label">地址管理</span>
+                <span class="menu-arrow" id="a2"></span>
+              </a>
               <div class="menu-item">
                 <span class="menu-icon" id="m3"></span>
                 <span class="menu-label">联系客服</span>
@@ -103,8 +108,10 @@
 
       function renderLoginState() {
         var loggedIn = isLoggedInForDisplay();
-        document.getElementById('mine-logged-out').hidden = loggedIn;
-        document.getElementById('mine-logged-in').hidden = !loggedIn;
+        var loggedOutEl = document.getElementById('mine-logged-out');
+        var loggedInEl = document.getElementById('mine-logged-in');
+        if (loggedOutEl) loggedOutEl.hidden = loggedIn;
+        if (loggedInEl) loggedInEl.hidden = !loggedIn;
         return loggedIn;
       }
 
@@ -197,8 +204,10 @@
       });
 
       document.getElementById('m1').innerHTML = antIcon('mobile-outlined', 18);
+      document.getElementById('m2').innerHTML = antIcon('environment-outlined', 18);
       document.getElementById('m3').innerHTML = antIcon('customer-service-outlined', 18);
       document.getElementById('m4').innerHTML = antIcon('dashboard-outlined', 18);
+      document.getElementById('a2').innerHTML = antIcon('right-outlined', 14);
       document.getElementById('a3').innerHTML = antIcon('right-outlined', 14);
       document.getElementById('phone-arrow').innerHTML = antIcon('right-outlined', 14);
 

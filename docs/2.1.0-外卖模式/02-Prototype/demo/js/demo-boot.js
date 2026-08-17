@@ -16,7 +16,8 @@
     return;
   }
 
-  // 演示环境默认已绑手机，避免反复跳转
+  // 演示环境默认已登录且已绑手机
+  Store.setLoggedIn(true);
   if (!Store.isPhoneBound() && MOCK.userPhone) {
     Store.setPhoneBound(MOCK.userPhone);
   }

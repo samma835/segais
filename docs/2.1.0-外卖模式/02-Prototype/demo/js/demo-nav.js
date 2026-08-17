@@ -27,7 +27,7 @@ function renderDemoNav(activeId) {
     if (typeof resolveDemoNavActiveId === 'function') {
       resolvedId = resolveDemoNavActiveId(activeId || document.body.getAttribute('data-demo-nav') || '');
     }
-    if (document.querySelector('.demo-sidebar.version-nav-demo')) {
+  if (document.querySelector('.version-nav-sidebar')) {
       if (typeof setVersionNavActive === 'function') setVersionNavActive(resolvedId);
       return;
     }

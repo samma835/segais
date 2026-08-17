@@ -9,7 +9,6 @@ function initHomePage() {
     community = Store.getCommunity();
   }
   Store.ensureHomeVehicleListDemo(Store.getCommunityId());
-  Store.seedTakeoutDemoOrders();
 
   var navLoc = document.getElementById('nav-loc');
   if (navLoc) {

@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>C 端订单退款取消 · 原型导航</title>
+  <style>
+    .wrap { max-width: 720px; margin: 0 auto; padding: 32px 24px; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; }
+    h1 { font-size: 22px; }
+    .sub { color: #666; font-size: 14px; margin-bottom: 24px; line-height: 1.6; }
+    .grid { display: grid; gap: 12px; }
+    a.card { display: block; background: #fff; border-radius: 10px; padding: 16px 18px; text-decoration: none; color: inherit; border: 1px solid #f0f0f0; }
+    a.card h3 { color: #1677ff; font-size: 15px; margin: 0 0 6px; }
+    a.card p { margin: 0; font-size: 13px; color: #666; }
+    .section-title { font-weight: 600; margin: 20px 0 10px; }
+    .tag { font-size: 11px; background: #fff7e6; color: #d46b08; padding: 2px 8px; border-radius: 4px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>C 端订单退款取消 · 原型</h1>
+    <p class="sub">
+      版本 <code>C端订单退款取消-20260812</code>（增量交付 · PRD v1.1）·
+      <a href="../01-PRD/PRD-C端订单退款取消.md">PRD</a> ·
+      <a href="../01-PRD/接口契约-C端订单退款取消.md">接口契约</a> ·
+      <a href="../04-Test/测试用例-C端订单退款取消.md">测试用例</a> ·
+      基线 <a href="../../C端外卖场景-20260806/01-PRD/PRD-C端外卖场景.md">C端外卖场景</a>
+    </p>
+    <div class="section-title">本版评审入口</div>
+    <div class="grid">
+      <a class="card" href="admin/C端订单.html"><h3>1. 后台 · C 端订单</h3><p>发起退款 / 取消订单 / 详情退款单号</p><span class="tag">主交付</span></a>
+      <a class="card" href="demo/takeout-detail.html?orderNo=TO20260806100"><h3>2. 小程序 · 外卖详情</h3><p>已完成订单 · 运营独立退款信息展示</p></a>
+      <a class="card" href="demo/rental-detail-waypoints.html?orderNo=RO20260812001"><h3>3. 小程序 · 租赁详情</h3><p>进行中订单 · 独立退款后状态不变</p></a>
+      <a class="card" href="admin/小区列表.html"><h3>4. 后台 · 小区列表</h3><p>设置 · 同步房间（豪鲸）· 仅新增地址树</p><span class="tag">v1.1</span></a>
+    </div>
+  </div>
+</body>
+</html>

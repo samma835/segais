@@ -11,7 +11,7 @@ var BUSINESS_MODE_LABEL = {
   takeout: '外卖',
 };
 
-var PRICE_MIN_FEN = 1;
+var PRICE_MIN_FEN = 0;
 var PRICE_MAX_FEN = 99999;
 
 function normalizeSupportedModes(vehicleOrModes) {
@@ -54,8 +54,26 @@ function parseYuanToFen(yuan) {
 
 function validatePriceYuan(yuan) {
   if (parseYuanToFen(yuan) == null) {
-    return '单价须在 0.01～999.99 元之间，最多两位小数';
+    return '单价须在 0～999.99 元之间，最多两位小数';
   }
+  return '';
+}
+
+function parseServiceTime(value) {
+  var s = String(value == null ? '' : value).trim();
+  if (!/^\d{2}:\d{2}$/.test(s)) return null;
+  var parts = s.split(':');
+  var h = Number(parts[0]);
+  var m = Number(parts[1]);
+  if (h < 0 || h > 23 || m < 0 || m > 59) return null;
+  return s;
+}
+
+function validateTakeoutServiceHours(start, end) {
+  var s = parseServiceTime(start);
+  var e = parseServiceTime(end);
+  if (!s || !e) return '服务时段格式须为 HH:mm';
+  if (s >= e) return '服务结束时间须晚于开始时间';
   return '';
 }
 
@@ -117,7 +135,7 @@ function checkBusinessModeConfig(vehicle, nextModes, options) {
   return { allowed: reasons.length === 0, reasons: reasons };
 }
 
-function validateBusinessModeForm(modes, stopYuan, takeoutYuan, takeoutPlacementPointId) {
+function validateBusinessModeForm(modes, stopYuan, takeoutYuan, takeoutPlacementPointId, takeoutServiceStart, takeoutServiceEnd) {
   var errors = [];
   var normalized = normalizeSupportedModes(modes);
   if (!normalized.length) errors.push('请至少选择一种运营模式');
@@ -129,17 +147,21 @@ function validateBusinessModeForm(modes, stopYuan, takeoutYuan, takeoutPlacement
     var takeoutErr = validatePriceYuan(takeoutYuan);
     if (takeoutErr) errors.push('单次配送单价：' + takeoutErr);
     if (!takeoutPlacementPointId) errors.push('请选择外卖放置点');
+    var hoursErr = validateTakeoutServiceHours(takeoutServiceStart, takeoutServiceEnd);
+    if (hoursErr) errors.push('服务时段：' + hoursErr);
   }
   return errors;
 }
 
-function buildBusinessModePatch(modes, stopYuan, takeoutYuan, takeoutPlacementPointId) {
+function buildBusinessModePatch(modes, stopYuan, takeoutYuan, takeoutPlacementPointId, takeoutServiceStart, takeoutServiceEnd) {
   var normalized = normalizeSupportedModes(modes);
   return {
     supportedBusinessModes: normalized,
     stopPointUnitPrice: normalized.indexOf('rental') >= 0 ? parseYuanToFen(stopYuan) : null,
     perDeliveryPrice: normalized.indexOf('takeout') >= 0 ? parseYuanToFen(takeoutYuan) : null,
     takeoutPlacementPointId: normalized.indexOf('takeout') >= 0 ? (takeoutPlacementPointId || null) : null,
+    takeoutServiceStart: normalized.indexOf('takeout') >= 0 ? parseServiceTime(takeoutServiceStart) : null,
+    takeoutServiceEnd: normalized.indexOf('takeout') >= 0 ? parseServiceTime(takeoutServiceEnd) : null,
   };
 }
 

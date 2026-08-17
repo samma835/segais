@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>C 端订单 - 无人车管理平台</title>
+<link rel="stylesheet" href="https://unpkg.com/element-ui@2.15.13/lib/theme-chalk/index.css">
+<script src="https://code.iconify.design/iconify-icon/1.0.8/iconify-icon.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",Helvetica,Arial,sans-serif;background:#f0f2f5}
+#app{min-height:100vh;display:flex}
+.main{flex:1;padding:20px 24px;min-height:100vh;max-width:1280px;margin:0 auto}
+.pg-hdr{background:#fff;padding:16px 24px;border-bottom:1px solid #f0f0f0;display:flex;justify-content:space-between;align-items:center;margin:-20px -24px 16px}
+.pg-title{font-size:16px;font-weight:600;color:#262626}
+.pg-sub{font-size:13px;color:#8c8c8c;margin-top:2px}
+.card{background:#fff;border-radius:8px;padding:20px;margin-bottom:16px;box-shadow:0 1px 2px rgba(0,0,0,.03)}
+.tip-bar{background:#e6f7ff;border:1px solid #91d5ff;border-radius:8px;padding:10px 14px;font-size:13px;color:#0958d9;margin-bottom:16px;line-height:1.65}
+.stat-row{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+.stat-card{background:#fff;border-radius:8px;padding:16px 18px;box-shadow:0 1px 2px rgba(0,0,0,.03)}
+.stat-label{font-size:12px;color:#8c8c8c;margin-bottom:6px}
+.stat-value{font-size:22px;font-weight:600;color:#262626}
+.stat-value small{font-size:13px;font-weight:400;color:#8c8c8c;margin-left:4px}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}
+.detail-page{position:fixed;left:0;right:0;top:0;bottom:0;background:#f0f2f5;z-index:100;overflow:auto}
+.detail-page-hdr{background:#e6f4ff;border-bottom:1px solid #91caff;padding:12px 24px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:2;flex-wrap:wrap}
+.detail-page-hdr .el-button--text{color:#1677ff;font-size:14px;padding:0}
+.detail-page-title{font-size:16px;font-weight:600;color:#262626;flex:1;min-width:200px}
+.detail-page-actions{display:flex;gap:8px;flex-wrap:wrap}
+.detail-page-body{padding:16px 24px 32px;max-width:1200px;margin:0 auto}
+.detail-block{background:#fff;border-radius:4px;padding:16px 20px 20px;margin-bottom:16px;box-shadow:0 1px 2px rgba(0,0,0,.03)}
+.detail-block-title{font-size:14px;font-weight:600;color:#1677ff;margin-bottom:14px}
+.detail-kv-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px 24px}
+.detail-kv-item{font-size:13px;line-height:1.5}
+.detail-kv-item .k{color:#8c8c8c;display:block;margin-bottom:4px}
+.detail-kv-item .v{color:#262626;word-break:break-all}
+.detail-kv-item.span-3{grid-column:span 3}
+.detail-timeline{padding-left:4px}
+.detail-timeline-item{position:relative;padding:0 0 18px 18px;border-left:2px solid #e8e8e8;margin-left:6px}
+.detail-timeline-item:last-child{border-left-color:transparent;padding-bottom:0}
+.detail-timeline-item::before{content:'';position:absolute;left:-7px;top:4px;width:10px;height:10px;border-radius:50%;background:#1677ff;border:2px solid #fff;box-shadow:0 0 0 1px #1677ff}
+.detail-timeline-time{font-size:12px;color:#8c8c8c;margin-bottom:4px}
+.detail-timeline-event{font-size:13px;font-weight:600;color:#262626;margin-bottom:4px}
+.detail-timeline-remark{font-size:13px;color:#595959;line-height:1.6}
+.detail-timeline-operator{font-size:12px;color:#8c8c8c;margin-top:4px}
+.op-col .el-button+.el-button{margin-left:0}
+@media (max-width:1200px){.detail-kv-grid{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="main" v-show="!detailVisible">
+    <div class="pg-hdr">
+      <div>
+        <div class="pg-title">C 端订单</div>
+        <div class="pg-sub">本版增量：后台发起退款 / 取消订单（租赁·外卖）· 详情退款信息展示</div>
+      </div>
+      <div>
+        <el-button size="small" @click="refresh"><iconify-icon icon="ant-design:reload-outlined"></iconify-icon> 刷新</el-button>
+        <el-button size="small" @click="openPrototypeIndex">原型导航</el-button>
+      </div>
+    </div>
+
+    <div class="tip-bar">
+      <strong>说明：</strong>列表数据与 C 端 Demo 共用 <code>localStorage</code>。
+      示例单 <code>TO20260806100</code>（已完成+运营退款）、<code>RO20260812001</code>（租赁可取消）、<code>TO20260806001</code>（外卖可取消）。
+      完整业务上下文见基线 <a href="../../../C端外卖场景-20260806/01-PRD/PRD-C端外卖场景.md" target="_blank">C端外卖场景 PRD</a>。
+    </div>
+
+    <div class="stat-row">
+      <div class="stat-card"><div class="stat-label">全部订单</div><div class="stat-value">{{ stats.total }}</div></div>
+      <div class="stat-card"><div class="stat-label">进行中</div><div class="stat-value">{{ stats.ongoing }}<small>单</small></div></div>
+      <div class="stat-card"><div class="stat-label">今日完成</div><div class="stat-value">{{ stats.todayDone }}<small>单</small></div></div>
+      <div class="stat-card"><div class="stat-label">今日实收</div><div class="stat-value">¥{{ stats.todayAmount.toFixed(2) }}</div></div>
+    </div>
+
+    <div class="card" style="padding:16px 20px">
+      <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">
+        <el-input v-model="filters.orderNo" placeholder="订单号" size="small" clearable style="width:160px" @keyup.enter.native="cur=1"></el-input>
+        <el-select v-model="filters.orderMode" placeholder="订单模式" size="small" clearable style="width:130px">
+          <el-option v-for="(meta,key) in orderModeMap" :key="key" :label="meta.label" :value="key"></el-option>
+        </el-select>
+        <el-select v-model="filters.status" placeholder="订单状态" size="small" clearable style="width:120px">
+          <el-option v-for="(meta,key) in statusMap" :key="key" :label="meta.label" :value="key"></el-option>
+        </el-select>
+        <el-button type="primary" size="small" @click="cur=1">搜索</el-button>
+        <el-button size="small" @click="resetSearch">重置</el-button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="font-size:13px;color:#666;margin-bottom:12px">符合条件：<strong>{{ filtered.length }}</strong> 条</div>
+      <el-table :data="paged" size="small" style="width:100%">
+        <el-table-column type="index" width="48" label="序"></el-table-column>
+        <el-table-column prop="orderNo" label="订单号" min-width="150">
+          <template slot-scope="{row}"><span class="mono">{{ row.orderNo }}</span></template>
+        </el-table-column>
+        <el-table-column label="订单模式" width="108" align="center">
+          <template slot-scope="{row}"><el-tag :type="row.orderModeTagType" size="small">{{ row.orderModeLabel }}</el-tag></template>
+        </el-table-column>
+        <el-table-column label="状态" width="96" align="center">
+          <template slot-scope="{row}"><el-tag :type="row.statusMeta.type" size="small">{{ row.statusMeta.label }}</el-tag></template>
+        </el-table-column>
+        <el-table-column prop="addressText" label="送达地址" min-width="160" show-overflow-tooltip></el-table-column>
+        <el-table-column label="实付" width="72" align="right">
+          <template slot-scope="{row}">¥{{ Number(row.displayAmount != null ? row.displayAmount : row.amount).toFixed(2) }}</template>
+        </el-table-column>
+        <el-table-column label="退款" width="80" align="center">
+          <template slot-scope="{row}"><span style="font-size:12px">{{ refundStatusLabel(row.refundStatus) || '—' }}</span></template>
+        </el-table-column>
+        <el-table-column label="操作" width="200" fixed="right" align="center">
+          <template slot-scope="{row}">
+            <div class="op-col">
+              <el-button type="text" size="small" @click="openDetail(row)">详情</el-button>
+              <el-tooltip :content="refundBlockReason(row)" :disabled="canRefund(row)" placement="top">
+                <span><el-button type="text" size="small" :disabled="!canRefund(row)" @click="confirmRefund(row)">退款</el-button></span>
+              </el-tooltip>
+              <el-tooltip :content="cancelBlockReason(row)" :disabled="canCancel(row)" placement="top">
+                <span><el-button type="text" size="small" :disabled="!canCancel(row)" @click="confirmCancel(row)">取消</el-button></span>
+              </el-tooltip>
+            </div>
+          </template>
+        </el-table-column>
+      </el-table>
+      <div style="margin-top:16px;text-align:right">
+        <el-pagination background layout="total, prev, pager, next" :total="filtered.length"
+          :page-size="pageSize" :current-page.sync="cur"></el-pagination>
+      </div>
+    </div>
+  </div>
+
+  <div class="detail-page" v-if="detailVisible && current.orderNo">
+    <div class="detail-page-hdr">
+      <el-button type="text" @click="closeDetail">‹ 返回</el-button>
+      <span class="detail-page-title">订单详情（{{ current.orderNo }}）</span>
+      <div class="detail-page-actions">
+        <el-tooltip :content="refundBlockReason(current)" :disabled="canRefund(current)" placement="bottom">
+          <span><el-button size="small" :disabled="!canRefund(current)" @click="confirmRefund(current)">发起退款</el-button></span>
+        </el-tooltip>
+        <el-tooltip :content="cancelBlockReason(current)" :disabled="canCancel(current)" placement="bottom">
+          <span><el-button size="small" type="danger" plain :disabled="!canCancel(current)" @click="confirmCancel(current)">取消订单</el-button></span>
+        </el-tooltip>
+      </div>
+    </div>
+    <div class="detail-page-body">
+      <div class="detail-block">
+        <div class="detail-block-title">订单信息</div>
+        <div class="detail-kv-grid">
+          <div class="detail-kv-item"><span class="k">订单号</span><span class="v mono">{{ current.orderNo }}</span></div>
+          <div class="detail-kv-item"><span class="k">运营模式</span><span class="v">{{ current.orderModeLabel }}</span></div>
+          <div class="detail-kv-item"><span class="k">订单状态</span><span class="v">{{ current.statusMeta.label }}</span></div>
+          <div class="detail-kv-item"><span class="k">实付金额</span><span class="v">¥{{ Number(current.displayAmount != null ? current.displayAmount : current.amount).toFixed(2) }}</span></div>
+          <div class="detail-kv-item"><span class="k">车辆</span><span class="v">{{ current.vehicleName || '—' }}</span></div>
+          <div class="detail-kv-item span-3"><span class="k">送货地址</span><span class="v">{{ current.addressText || '—' }}</span></div>
+        </div>
+      </div>
+
+      <div class="detail-block">
+        <div class="detail-block-title">支付与退款</div>
+        <div class="detail-kv-grid" v-if="showPaymentInfo(current)">
+          <div class="detail-kv-item"><span class="k">支付流水号</span><span class="v mono">{{ payNo(current) || '—' }}</span></div>
+          <div class="detail-kv-item"><span class="k">支付时间</span><span class="v">{{ formatTime(current.paidAt) }}</span></div>
+          <div class="detail-kv-item"><span class="k">退款单号</span><span class="v mono">{{ refundNo(current) || '—' }}</span></div>
+          <div class="detail-kv-item"><span class="k">退款状态</span><span class="v">{{ refundStatusLabel(current.refundStatus) || '未退款' }}</span></div>
+          <div class="detail-kv-item"><span class="k">退款成功时间</span><span class="v">{{ current.refundedAt ? formatTime(current.refundedAt) : '—' }}</span></div>
+        </div>
+        <div v-else style="font-size:13px;color:#8c8c8c">暂无支付信息</div>
+      </div>
+
+      <div class="detail-block" v-if="showStopProgress(current)">
+        <div class="detail-block-title">停靠点进度</div>
+        <el-table :data="detailStops" size="small" style="width:100%" v-if="detailStops.length">
+          <el-table-column prop="roleLabel" label="类型" width="72"></el-table-column>
+          <el-table-column prop="displayName" label="停靠点名称" min-width="180" show-overflow-tooltip></el-table-column>
+          <el-table-column label="状态" width="88" align="center">
+            <template slot-scope="{row}"><el-tag :type="row.statusMeta.type" size="mini">{{ row.statusMeta.label }}</el-tag></template>
+          </el-table-column>
+        </el-table>
+      </div>
+
+      <div class="detail-block">
+        <div class="detail-block-title">订单操作日志</div>
+        <div class="detail-timeline" v-if="timeline.length">
+          <div class="detail-timeline-item" v-for="(row, idx) in timelineReversed" :key="idx">
+            <div class="detail-timeline-time">{{ formatTime(row.at) }}</div>
+            <div class="detail-timeline-event">{{ row.event }}</div>
+            <div class="detail-timeline-remark">{{ row.remark }}</div>
+            <div class="detail-timeline-operator" v-if="row.operator && row.operator !== '—'">操作人：{{ row.operator }}</div>
+          </div>
+        </div>
+        <div v-else style="font-size:13px;color:#8c8c8c">暂无操作日志</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/vue@2.7.14/dist/vue.min.js"></script>
+<script src="https://unpkg.com/element-ui@2.15.13/lib/index.js"></script>
+<script src="../../../C端外卖场景-20260806/02-Prototype/demo/js/mock-data.js?v=20260812"></script>
+<script src="../../../C端外卖场景-20260806/02-Prototype/demo/js/storage.js?v=20260812"></script>
+<script src="../../../C端二期-途径点-20260630/02-Prototype/demo/js/mock-data-v2.js"></script>
+<script src="../../../C端二期-途径点-20260630/02-Prototype/demo/js/storage-v2.js"></script>
+<script src="js/admin-c-orders.js?v=20260812"></script>
+<script src="js/order-admin-rules.js?v=20260812"></script>
+<script>
+new Vue({
+  el: '#app',
+  data: function () {
+    return {
+      allOrders: [],
+      filters: { orderNo: '', orderMode: '', status: '' },
+      cur: 1,
+      pageSize: 10,
+      detailVisible: false,
+      current: {},
+      detailStops: [],
+      timeline: [],
+      statusMap: ADMIN_RENTAL_STATUS_FILTER_MAP,
+      orderModeMap: ADMIN_ORDER_MODE_FILTER_MAP,
+    };
+  },
+  computed: {
+    filtered: function () {
+      var self = this;
+      return this.allOrders.filter(function (o) {
+        if (self.filters.orderNo && o.orderNo.indexOf(self.filters.orderNo.trim()) === -1) return false;
+        if (self.filters.orderMode && o.orderMode !== self.filters.orderMode) return false;
+        if (self.filters.status && o.normalizedStatus !== self.filters.status) return false;
+        return true;
+      });
+    },
+    paged: function () {
+      var start = (this.cur - 1) * this.pageSize;
+      return this.filtered.slice(start, start + this.pageSize);
+    },
+    stats: function () {
+      var ongoingStatuses = ADMIN_ONGOING_STATUSES;
+      var today = new Date(); today.setHours(0, 0, 0, 0);
+      var todayDone = 0, todayAmount = 0;
+      this.allOrders.forEach(function (o) {
+        if (o.status === 'completed' && o.completedAt) {
+          var cd = new Date(o.completedAt);
+          if (cd >= today) { todayDone += 1; todayAmount += Number(o.displayAmount != null ? o.displayAmount : o.amount) || 0; }
+        }
+      });
+      return {
+        total: this.allOrders.length,
+        ongoing: this.allOrders.filter(function (o) {
+          return ongoingStatuses.indexOf(o.status) >= 0 || ongoingStatuses.indexOf(o.normalizedStatus) >= 0;
+        }).length,
+        todayDone: todayDone,
+        todayAmount: todayAmount,
+      };
+    },
+    timelineReversed: function () { return this.timeline.slice().reverse(); },
+  },
+  methods: {
+    refresh: function () {
+      this.allOrders = getAdminCOrders();
+      if (this.detailVisible && this.current.orderNo) this.syncDetail(this.current.orderNo);
+    },
+    resetSearch: function () {
+      this.filters = { orderNo: '', orderMode: '', status: '' };
+      this.cur = 1;
+    },
+    formatTime: adminFormatTime,
+    showStopProgress: adminOrderShowsStopProgress,
+    showPaymentInfo: shouldShowPaymentInfo,
+    payNo: getOrderPayNo,
+    refundNo: getOrderRefundNo,
+    refundStatusLabel: refundStatusLabel,
+    canRefund: canAdminRefund,
+    canCancel: canAdminCancel,
+    refundBlockReason: adminRefundBlockReason,
+    cancelBlockReason: adminCancelBlockReason,
+    syncDetail: function (orderNo) {
+      var row = this.allOrders.find(function (o) { return o.orderNo === orderNo; });
+      if (!row) return;
+      this.current = normalizeAdminV2Order(Object.assign({}, enrichAdminOrder(row)));
+      this.detailStops = getAdminOrderStops(this.current);
+      this.timeline = buildAdminOrderTimeline(this.current);
+    },
+    openDetail: function (row) {
+      this.syncDetail(row.orderNo);
+      this.detailVisible = true;
+    },
+    closeDetail: function () {
+      this.detailVisible = false;
+      this.current = {};
+      this.detailStops = [];
+      this.timeline = [];
+    },
+    confirmRefund: function (row) {
+      var self = this;
+      this.$confirm('确认对该订单发起全额原路退款？订单状态不会改变。', '发起退款', { type: 'warning' })
+        .then(function () {
+          var res = adminRefundOrder(row.orderNo);
+          if (!res.ok) { self.$message.error(res.message); return; }
+          self.$message.success(res.message);
+          self.refresh();
+        }).catch(function () {});
+    },
+    confirmCancel: function (row) {
+      var self = this;
+      var tip = isOrderPaidForAdmin(row)
+        ? '确认取消该订单？已支付金额将自动全额原路退回。'
+        : '确认取消该订单？';
+      this.$confirm(tip, '取消订单', { type: 'warning' })
+        .then(function () {
+          var res = adminCancelOrder(row.orderNo);
+          if (!res.ok) { self.$message.error(res.message); return; }
+          self.$message.success(res.message);
+          self.refresh();
+        }).catch(function () {});
+    },
+    openPrototypeIndex: function () {
+      window.open('../index.html', '_blank');
+    },
+  },
+  mounted: function () {
+    if (typeof ensureAdminCOrderDemoData === 'function') ensureAdminCOrderDemoData();
+    this.refresh();
+    var self = this;
+    setInterval(function () {
+      if (self.detailVisible) self.refresh();
+    }, 2000);
+  },
+});
+</script>
+</body>
+</html>

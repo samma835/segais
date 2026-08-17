@@ -256,7 +256,12 @@ function openPickStopSheet(state, slot, waypointIdx, insertIdx) {
     '<div class="modal-sheet-actions">' +
     '<button type="button" class="sheet-btn sheet-btn-confirm" id="wp-confirm">确认</button>' +
     '<button type="button" class="sheet-btn sheet-btn-cancel" id="wp-cancel">取消</button></div></div>';
-  document.body.appendChild(overlay);
+  if (typeof mountPhoneModalOverlay === 'function') {
+    mountPhoneModalOverlay(overlay);
+  } else {
+    var shell = document.querySelector('.phone-shell');
+    (shell || document.body).appendChild(overlay);
+  }
 
   var tree = state.tree;
   var buSel = overlay.querySelector('#wp-building-unit');

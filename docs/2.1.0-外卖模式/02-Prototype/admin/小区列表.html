@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>小区列表 - 无人车管理平台</title>
+<link rel="stylesheet" href="https://unpkg.com/element-ui@2.15.13/lib/theme-chalk/index.css">
+<script src="https://code.iconify.design/iconify-icon/1.0.8/iconify-icon.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",Helvetica,Arial,sans-serif;background:#f0f2f5}
+#app{min-height:100vh}
+.main{padding:20px 24px;max-width:100%;margin:0 auto}
+.pg-hdr{background:#fff;padding:16px 24px;border-bottom:1px solid #f0f0f0;display:flex;justify-content:space-between;align-items:center;margin:-20px -24px 16px}
+.pg-title{font-size:16px;font-weight:600;color:#262626}
+.pg-sub{font-size:13px;color:#8c8c8c;margin-top:2px}
+.card{background:#fff;border-radius:8px;padding:16px 20px;margin-bottom:16px;box-shadow:0 1px 2px rgba(0,0,0,.03)}
+.tip-bar{background:#e6f7ff;border:1px solid #91d5ff;border-radius:8px;padding:10px 14px;font-size:13px;color:#0958d9;margin-bottom:16px;line-height:1.65}
+.filter-row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:12px}
+.toolbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px}
+.banner-preview{width:100%;max-height:120px;object-fit:cover;border-radius:6px;background:#f5f5f5;margin-top:8px}
+.banner-size-tip{font-size:12px;color:#8c8c8c;line-height:1.6;margin:4px 0 10px}
+.banner-upload-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:8px}
+.form-section-title{font-size:13px;font-weight:600;color:#262626;margin:16px 0 8px}
+.form-section-title:first-of-type{margin-top:0}
+</style>
+<link rel="stylesheet" href="../css/version-nav-admin.css">
+</head>
+<body data-version-nav="admin-communities">
+<div id="app">
+  <div class="main">
+    <div class="pg-hdr">
+      <div>
+        <div class="pg-title">小区列表</div>
+        <div class="pg-sub">配置租赁 / 外卖首页 Banner（按小区维度，C 端小程序读取）</div>
+      </div>
+      <div>
+        <el-button size="small" @click="refresh"><iconify-icon icon="ant-design:reload-outlined"></iconify-icon> 刷新</el-button>
+        <el-button size="small" @click="openPrototypeIndex">原型导航</el-button>
+      </div>
+    </div>
+
+    <div class="tip-bar">
+      <strong>说明：</strong>在「设置 → 首页 Banner 配置」中分别为<strong>用户租赁</strong>、<strong>外卖</strong>页面上传 Banner 图片（支持本地上传或填写 URL）。
+      小区数据与 C 端小程序共用同一套模拟数据，保存后刷新 C 端首页即可生效。
+    </div>
+
+    <div class="card" v-show="filterVisible">
+      <div class="filter-row">
+        <el-input v-model="filters.code" placeholder="小区编码" size="small" clearable style="width:140px"></el-input>
+        <el-input v-model="filters.name" placeholder="小区名称" size="small" clearable style="width:140px"></el-input>
+        <el-button type="primary" size="small" @click="cur=1">查询</el-button>
+        <el-button size="small" @click="resetSearch">重置</el-button>
+      </div>
+    </div>
+
+    <div class="card">
+      <el-table :data="paged" border size="small" style="width:100%">
+        <el-table-column label="序号" width="55" align="center">
+          <template slot-scope="scope">{{ (cur - 1) * pageSize + scope.$index + 1 }}</template>
+        </el-table-column>
+        <el-table-column label="操作" width="120" fixed="left">
+          <template slot-scope="scope">
+            <el-dropdown trigger="click" @command="function(cmd){ onSettingCommand(cmd, scope.row); }">
+              <el-button type="text" size="mini">设置 <i class="el-icon-arrow-down el-icon--right"></i></el-button>
+              <el-dropdown-menu slot="dropdown">
+                <el-dropdown-item command="banner">首页 Banner 配置</el-dropdown-item>
+              </el-dropdown-menu>
+            </el-dropdown>
+          </template>
+        </el-table-column>
+        <el-table-column prop="code" label="小区编码" width="90"></el-table-column>
+        <el-table-column prop="id" label="小区ID" width="80"></el-table-column>
+        <el-table-column prop="name" label="小区名称" min-width="120"></el-table-column>
+        <el-table-column prop="location" label="小区位置" min-width="200" show-overflow-tooltip></el-table-column>
+        <el-table-column prop="contactName" label="联系人" width="100"></el-table-column>
+        <el-table-column prop="contactPhone" label="联系电话" width="120"></el-table-column>
+      </el-table>
+      <div style="margin-top:16px;display:flex;justify-content:flex-end">
+        <el-pagination background layout="prev, pager, next, total" :total="filtered.length" :page-size="pageSize" :current-page.sync="cur"></el-pagination>
+      </div>
+    </div>
+
+    <el-dialog title="首页 Banner 配置" :visible.sync="bannerVisible" width="560px" @close="resetBannerDialog">
+      <div v-if="bannerTarget">
+        <p style="font-size:13px;color:#595959;margin-bottom:12px">小区：<strong>{{ bannerTarget.name }}</strong>（ID：{{ bannerTarget.id }}）</p>
+        <p class="banner-size-tip">Banner 图片建议尺寸：<strong>750 × 320 像素</strong>（宽高比约 2.3:1）；格式 JPG / PNG / JPEG / GIF；单张不超过 500KB。按小程序首页 Banner 展示区域裁切，重要内容请居中。</p>
+        <div class="form-section-title">用户租赁首页 Banner</div>
+        <div class="banner-upload-row">
+          <el-upload action="#" :show-file-list="false" :auto-upload="false" accept="image/jpeg,image/png,image/gif,.jpg,.jpeg,.png,.gif"
+            :on-change="function(file){ onBannerFileChange('rental', file); }">
+            <el-button size="small" type="primary" plain icon="el-icon-upload2">上传图片</el-button>
+          </el-upload>
+          <el-button v-if="bannerForm.rentalImageUrl" size="small" @click="clearBannerImage('rental')">清除图片</el-button>
+        </div>
+        <el-input v-model="bannerForm.rentalImageUrl" placeholder="或填写图片 URL / 相对路径" size="small"></el-input>
+        <el-input v-model="bannerForm.rentalLinkUrl" placeholder="跳转链接（选填）" size="small" style="margin-top:8px"></el-input>
+        <img v-if="bannerForm.rentalImageUrl" :src="resolveBannerPreview(bannerForm.rentalImageUrl)" class="banner-preview" alt="">
+        <div class="form-section-title">外卖首页 Banner</div>
+        <div class="banner-upload-row">
+          <el-upload action="#" :show-file-list="false" :auto-upload="false" accept="image/jpeg,image/png,image/gif,.jpg,.jpeg,.png,.gif"
+            :on-change="function(file){ onBannerFileChange('takeout', file); }">
+            <el-button size="small" type="primary" plain icon="el-icon-upload2">上传图片</el-button>
+          </el-upload>
+          <el-button v-if="bannerForm.takeoutImageUrl" size="small" @click="clearBannerImage('takeout')">清除图片</el-button>
+        </div>
+        <el-input v-model="bannerForm.takeoutImageUrl" placeholder="或填写图片 URL / 相对路径" size="small"></el-input>
+        <el-input v-model="bannerForm.takeoutLinkUrl" placeholder="跳转链接（选填）" size="small" style="margin-top:8px"></el-input>
+        <img v-if="bannerForm.takeoutImageUrl" :src="resolveBannerPreview(bannerForm.takeoutImageUrl)" class="banner-preview" alt="">
+      </div>
+      <span slot="footer">
+        <el-button size="small" @click="bannerVisible=false">取消</el-button>
+        <el-button type="primary" size="small" :disabled="!bannerTarget" @click="saveBanner">保存</el-button>
+      </span>
+    </el-dialog>
+  </div>
+</div>
+
+<script src="https://unpkg.com/vue@2.7.14/dist/vue.min.js"></script>
+<script src="https://unpkg.com/element-ui@2.15.13/lib/index.js"></script>
+<script src="../demo/js/mock-data.js"></script>
+<script src="../demo/js/community-banner-store.js"></script>
+<script src="js/admin-community-list.js"></script>
+<script>
+new Vue({
+  el: '#app',
+  data: function () {
+    return {
+      allRows: [],
+      filters: { code: '', name: '' },
+      filterVisible: true,
+      cur: 1,
+      pageSize: 15,
+      bannerVisible: false,
+      bannerTarget: null,
+      bannerForm: { rentalImageUrl: '', rentalLinkUrl: '', takeoutImageUrl: '', takeoutLinkUrl: '' },
+    };
+  },
+  computed: {
+    filtered: function () { return filterCommunities(this.allRows, this.filters); },
+    paged: function () {
+      var start = (this.cur - 1) * this.pageSize;
+      return this.filtered.slice(start, start + this.pageSize);
+    },
+  },
+  methods: {
+    refresh: function () { this.allRows = getAdminCommunities(); },
+    resetSearch: function () { this.filters = { code: '', name: '' }; this.cur = 1; },
+    openPrototypeIndex: function () { window.open('../index.html', '_blank'); },
+    onSettingCommand: function (cmd, row) {
+      if (cmd === 'banner') this.openBannerDialog(row);
+    },
+    resolveBannerPreview: function (url) {
+      if (!url) return '';
+      if (/^data:/.test(url) || /^blob:/.test(url)) return url;
+      if (/^https?:\/\//.test(url)) return url;
+      return '../demo/' + url.replace(/^\//, '');
+    },
+    onBannerFileChange: function (scene, file) {
+      var vm = this;
+      if (!file || !file.raw) return;
+      var allowedTypes = ['image/jpeg', 'image/png', 'image/gif'];
+      var name = (file.raw.name || '').toLowerCase();
+      var extOk = /\.(jpe?g|png|gif)$/.test(name);
+      if (allowedTypes.indexOf(file.raw.type) < 0 && !extOk) {
+        this.$message.warning('仅支持 JPG / PNG / JPEG / GIF 格式');
+        return;
+      }
+      if (file.raw.size > 512 * 1024) {
+        this.$message.warning('图片大小不能超过 500KB');
+        return;
+      }
+      var reader = new FileReader();
+      reader.onload = function (e) {
+        if (scene === 'rental') vm.bannerForm.rentalImageUrl = e.target.result;
+        else vm.bannerForm.takeoutImageUrl = e.target.result;
+        vm.$message.success('图片已载入，请点击保存');
+      };
+      reader.onerror = function () { vm.$message.error('图片读取失败'); };
+      reader.readAsDataURL(file.raw);
+    },
+    clearBannerImage: function (scene) {
+      if (scene === 'rental') this.bannerForm.rentalImageUrl = '';
+      else this.bannerForm.takeoutImageUrl = '';
+    },
+    openBannerDialog: function (row) {
+      this.bannerTarget = row;
+      var rental = getCommunityBanner(row.id, 'rental');
+      var takeout = getCommunityBanner(row.id, 'takeout');
+      this.bannerForm = {
+        rentalImageUrl: rental.imageUrl,
+        rentalLinkUrl: rental.linkUrl || '',
+        takeoutImageUrl: takeout.imageUrl,
+        takeoutLinkUrl: takeout.linkUrl || '',
+      };
+      this.bannerVisible = true;
+    },
+    resetBannerDialog: function () {
+      this.bannerTarget = null;
+      this.bannerForm = { rentalImageUrl: '', rentalLinkUrl: '', takeoutImageUrl: '', takeoutLinkUrl: '' };
+    },
+    saveBanner: function () {
+      var cid = this.bannerTarget.id;
+      setCommunityBanner(cid, 'rental', { imageUrl: this.bannerForm.rentalImageUrl, linkUrl: this.bannerForm.rentalLinkUrl });
+      setCommunityBanner(cid, 'takeout', { imageUrl: this.bannerForm.takeoutImageUrl, linkUrl: this.bannerForm.takeoutLinkUrl });
+      this.$message.success('Banner 已保存，请刷新 C 端首页查看');
+      this.bannerVisible = false;
+    },
+  },
+  mounted: function () { this.refresh(); },
+});
+</script>
+<script src="../js/version-nav-config.js"></script>
+<script src="../js/version-nav.js"></script>
+</body>
+</html>

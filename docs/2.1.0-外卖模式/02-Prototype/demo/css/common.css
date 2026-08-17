@@ -292,24 +292,33 @@ a { color: inherit; text-decoration: none; }
 
 .overlay-sheet {
   position: fixed; inset: 0; background: rgba(26, 43, 60, .45); z-index: 250;
-  display: flex; align-items: flex-end; justify-content: center;
+  display: flex; align-items: center; justify-content: center;
+  padding: 24px 20px;
+  box-sizing: border-box;
   animation: fadeIn .2s ease;
 }
+.phone-shell > .overlay-sheet {
+  position: absolute;
+}
 .modal-sheet {
-  background: #fff; border-radius: 16px 16px 0 0; width: 100%; max-width: 390px;
-  padding: 22px 20px calc(12px + env(safe-area-inset-bottom, 0px));
-  animation: sheetUp .25s ease;
+  background: #fff; border-radius: 16px; width: 100%; max-width: 300px;
+  max-height: min(85vh, 640px);
+  overflow: auto;
+  padding: 20px 18px 0;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.18);
+  animation: modalPop .25s ease;
 }
 .modal-sheet h3 {
-  font-size: 17px; font-weight: 600; text-align: center; margin-bottom: 10px;
+  font-size: 17px; font-weight: 600; text-align: center; margin-bottom: 8px;
+  color: #1a3a4a;
 }
 .modal-sheet p {
-  font-size: 14px; color: var(--sub); line-height: 1.65; text-align: center;
-  margin-bottom: 18px; padding: 0 4px;
+  font-size: 13px; color: var(--sub); line-height: 1.65; text-align: center;
+  margin-bottom: 14px; padding: 0 2px;
 }
-.modal-sheet-actions { display: flex; flex-direction: column; gap: 0; }
-.modal-sheet-tall { max-height: 85vh; overflow: auto; }
-.modal-sheet-body { text-align: left; margin: 12px 0 16px; max-height: 50vh; overflow-y: auto; }
+.modal-sheet-actions { display: flex; flex-direction: column; gap: 0; margin: 0 -18px; }
+.modal-sheet-tall { max-height: min(85vh, 640px); }
+.modal-sheet-body { text-align: left; margin: 4px 0 12px; max-height: 50vh; overflow-y: auto; }
 .sheet-btn {
   width: 100%; border: none; background: transparent; font-size: 16px;
   padding: 14px 12px; cursor: pointer;
@@ -317,13 +326,19 @@ a { color: inherit; text-decoration: none; }
 .sheet-btn-confirm { color: var(--mint); font-weight: 600; border-top: 1px solid var(--line); }
 .sheet-btn-cancel { color: var(--sub); border-top: 1px solid var(--line); }
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
-@keyframes sheetUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@keyframes modalPop {
+  from { opacity: 0; transform: scale(0.92); }
+  to { opacity: 1; transform: scale(1); }
+}
 
-/* 左侧 Demo 菜单栏占位时，弹层对齐手机预览区中心 */
-body:has(.demo-sidebar) .overlay,
-body:has(.demo-sidebar) .overlay-sheet {
+/* 左侧 Demo 菜单栏占位时，挂载在 body 上的弹层对齐手机预览区中心 */
+body:has(.demo-sidebar) > .overlay-sheet,
+body:has(.demo-sidebar) > .overlay.wx-subscribe-overlay {
   padding-left: var(--demo-modal-offset-x);
   box-sizing: border-box;
+}
+.phone-shell > .overlay {
+  position: absolute;
 }
 
 .payment-info-divider {

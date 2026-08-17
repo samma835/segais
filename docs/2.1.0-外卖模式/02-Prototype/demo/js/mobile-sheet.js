@@ -1,4 +1,14 @@
-/** 移动端底部确认弹窗（Demo 共用） */
+/** 移动端居中确认弹窗（Demo 共用，挂载于 .phone-shell 内居中） */
+function mountPhoneModalOverlay(overlay) {
+  var shell = document.querySelector('.phone-shell');
+  if (shell) {
+    shell.appendChild(overlay);
+  } else {
+    document.body.appendChild(overlay);
+  }
+  return overlay;
+}
+
 function showMobileConfirm(options) {
   var overlay = document.createElement('div');
   overlay.className = 'overlay-sheet';
@@ -13,7 +23,7 @@ function showMobileConfirm(options) {
     '<button type="button" class="sheet-btn sheet-btn-cancel" id="sheet-cancel">' +
     (options.cancelText || '取消') +
     '</button></div></div>';
-  document.body.appendChild(overlay);
+  mountPhoneModalOverlay(overlay);
 
   function close() {
     overlay.remove();
@@ -32,7 +42,7 @@ function showMobileConfirm(options) {
   });
 }
 
-/** 底部 Sheet · 自定义 HTML 内容 */
+/** 居中弹窗 · 自定义 HTML 内容 */
 function showMobileSheet(options) {
   var overlay = document.createElement('div');
   overlay.className = 'overlay-sheet';
@@ -46,7 +56,7 @@ function showMobileSheet(options) {
     '</button>' +
     (options.cancelText === '' ? '' : '<button type="button" class="sheet-btn sheet-btn-cancel" id="sheet-cancel">' + (options.cancelText || '取消') + '</button>') +
     '</div></div>';
-  document.body.appendChild(overlay);
+  mountPhoneModalOverlay(overlay);
   var bodyEl = overlay.querySelector('#sheet-body');
   if (options.contentHtml) bodyEl.innerHTML = options.contentHtml;
 
@@ -95,7 +105,7 @@ function showWxSubscribeModal(options) {
     '<button type="button" class="wx-subscribe-modal-btn cancel" id="wx-sub-cancel">取消</button>' +
     '<button type="button" class="wx-subscribe-modal-btn allow" id="wx-sub-allow">允许</button>' +
     '</div></div>';
-  document.body.appendChild(overlay);
+  mountPhoneModalOverlay(overlay);
 
   function close() {
     overlay.remove();
@@ -115,6 +125,7 @@ function showWxSubscribeModal(options) {
 }
 
 if (typeof window !== 'undefined') {
+  window.mountPhoneModalOverlay = mountPhoneModalOverlay;
   window.showMobileSheet = showMobileSheet;
   window.showMobileConfirm = showMobileConfirm;
   window.showWxSubscribeModal = showWxSubscribeModal;

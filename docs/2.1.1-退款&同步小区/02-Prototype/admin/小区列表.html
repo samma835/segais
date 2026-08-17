@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>小区列表 - 无人车管理平台</title>
+<link rel="stylesheet" href="https://unpkg.com/element-ui@2.15.13/lib/theme-chalk/index.css">
+<script src="https://code.iconify.design/iconify-icon/1.0.8/iconify-icon.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",Helvetica,Arial,sans-serif;background:#f0f2f5}
+#app{min-height:100vh}
+.main{padding:20px 24px;max-width:100%;margin:0 auto}
+.pg-hdr{background:#fff;padding:16px 24px;border-bottom:1px solid #f0f0f0;display:flex;justify-content:space-between;align-items:center;margin:-20px -24px 16px}
+.pg-title{font-size:16px;font-weight:600;color:#262626}
+.pg-sub{font-size:13px;color:#8c8c8c;margin-top:2px}
+.card{background:#fff;border-radius:8px;padding:16px 20px;margin-bottom:16px;box-shadow:0 1px 2px rgba(0,0,0,.03)}
+.tip-bar{background:#e6f7ff;border:1px solid #91d5ff;border-radius:8px;padding:10px 14px;font-size:13px;color:#0958d9;margin-bottom:16px;line-height:1.65}
+.filter-row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:12px}
+.toolbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px}
+.community-photo{width:40px;height:40px;border-radius:4px;object-fit:cover;background:#f5f5f5}
+.haojing-sn-row{display:flex;gap:12px;align-items:center;margin-bottom:16px}
+.haojing-meta{font-size:13px;color:#595959;margin-bottom:8px}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="main">
+    <div class="pg-hdr">
+      <div>
+        <div class="pg-title">小区列表</div>
+        <div class="pg-sub">本版增量：设置 · 同步房间（豪鲸）· 仅新增地址树</div>
+      </div>
+      <div>
+        <el-button size="small" @click="refresh"><iconify-icon icon="ant-design:reload-outlined"></iconify-icon> 刷新</el-button>
+        <el-button size="small" @click="openPrototypeIndex">原型导航</el-button>
+      </div>
+    </div>
+
+    <div class="tip-bar">
+      <strong>说明：</strong>「文广大厦」（编码 <code>246</code>）行点击「设置 → 同步房间（豪鲸）」。
+      输入 SN <code>YF001</code> 或 <code>id043</code> 查询，默认全选 9 条样例房间。
+      地址树写入 <code>localStorage.demo_address_tree_v1</code>；映射字段 <code>haojingCommunityId</code>。
+    </div>
+
+    <div class="card" v-show="filterVisible">
+      <div class="filter-row">
+        <el-input v-model="filters.code" placeholder="小区编码" size="small" clearable style="width:140px"></el-input>
+        <el-input v-model="filters.name" placeholder="小区名称" size="small" clearable style="width:140px"></el-input>
+        <el-input v-model="filters.contact" placeholder="联系人" size="small" clearable style="width:120px"></el-input>
+        <el-input v-model="filters.phone" placeholder="联系人手机号" size="small" clearable style="width:150px"></el-input>
+        <el-button type="primary" size="small" @click="cur=1">查询</el-button>
+        <el-button size="small" @click="resetSearch">重置</el-button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="toolbar">
+        <div>
+          <el-button type="primary" size="small" disabled>添加</el-button>
+          <el-button type="primary" size="small" disabled>批量删除</el-button>
+        </div>
+        <div>
+          <el-button type="text" size="small" @click="refresh">刷新</el-button>
+          <el-button type="text" size="small" @click="filterVisible=!filterVisible">{{ filterVisible ? '隐藏筛选' : '显示筛选' }}</el-button>
+        </div>
+      </div>
+
+      <el-table :data="paged" border size="small" style="width:100%">
+        <el-table-column type="selection" width="45"></el-table-column>
+        <el-table-column label="序号" width="55" align="center">
+          <template slot-scope="scope">{{ (cur - 1) * pageSize + scope.$index + 1 }}</template>
+        </el-table-column>
+        <el-table-column label="操作" width="180" fixed="left">
+          <template slot-scope="scope">
+            <el-button type="text" size="mini" disabled>编辑</el-button>
+            <el-button type="text" size="mini" disabled>删除</el-button>
+            <el-dropdown trigger="click" @command="function(cmd){ onSettingCommand(cmd, scope.row); }">
+              <el-button type="text" size="mini">设置 <i class="el-icon-arrow-down el-icon--right"></i></el-button>
+              <el-dropdown-menu slot="dropdown">
+                <el-dropdown-item command="stay" disabled>停靠点停留时长</el-dropdown-item>
+                <el-dropdown-item command="haojing" divided>同步房间（豪鲸）</el-dropdown-item>
+              </el-dropdown-menu>
+            </el-dropdown>
+          </template>
+        </el-table-column>
+        <el-table-column prop="code" label="小区编码" width="90"></el-table-column>
+        <el-table-column prop="name" label="小区名称" min-width="120"></el-table-column>
+        <el-table-column prop="location" label="小区位置" min-width="220" show-overflow-tooltip></el-table-column>
+        <el-table-column prop="yearBuilt" label="所属年代" width="90"></el-table-column>
+        <el-table-column prop="buildingCount" label="总楼栋(栋)" width="100" align="center"></el-table-column>
+        <el-table-column prop="unitCount" label="总单元数(单元)" width="120" align="center"></el-table-column>
+        <el-table-column prop="householdCount" label="总户数(户)" width="100" align="center"></el-table-column>
+        <el-table-column label="小区照片" width="80" align="center">
+          <template slot-scope="scope">
+            <img v-if="scope.row.photoUrl" :src="scope.row.photoUrl" class="community-photo" alt="">
+            <span v-else>--</span>
+          </template>
+        </el-table-column>
+        <el-table-column prop="contactName" label="联系人姓名" width="100"></el-table-column>
+        <el-table-column prop="contactPhone" label="联系人手机号" width="120"></el-table-column>
+        <el-table-column prop="createdAt" label="添加时间" width="160"></el-table-column>
+        <el-table-column label="豪鲸映射" width="100" align="center">
+          <template slot-scope="scope">
+            <span v-if="scope.row.haojingCommunityId">{{ scope.row.haojingCommunityId }}</span>
+            <span v-else style="color:#bfbfbf">--</span>
+          </template>
+        </el-table-column>
+      </el-table>
+
+      <div style="margin-top:16px;display:flex;justify-content:flex-end;align-items:center;gap:12px">
+        <el-pagination
+          background
+          layout="sizes, prev, pager, next, jumper, total"
+          :total="filtered.length"
+          :page-size="pageSize"
+          :current-page.sync="cur"
+          :page-sizes="[15, 30, 50]"
+          @size-change="function(v){ pageSize=v; cur=1; }">
+        </el-pagination>
+      </div>
+    </div>
+
+    <el-dialog
+      title="同步房间（豪鲸）"
+      :visible.sync="haojingVisible"
+      width="920px"
+      @close="resetHaojingDialog">
+      <div v-if="haojingTarget">
+        <div class="haojing-meta">
+          当前小区：<strong>{{ haojingTarget.name }}</strong>（编码 {{ haojingTarget.code }}）
+          <span v-if="haojingTarget.haojingCommunityId"> · 已映射豪鲸小区ID：{{ haojingTarget.haojingCommunityId }}</span>
+        </div>
+        <div class="haojing-sn-row">
+          <span style="font-size:13px;color:#595959;white-space:nowrap">无人车 SN</span>
+          <el-input v-model="haojingSn" placeholder="请输入无人车 SN，如 YF001" size="small" clearable style="width:240px" @keyup.enter.native="queryHaojing"></el-input>
+          <el-button type="primary" size="small" :disabled="!haojingSnTrimmed" @click="queryHaojing">查询</el-button>
+        </div>
+
+        <el-table
+          v-if="haojingQueried"
+          ref="haojingTable"
+          :data="haojingItems"
+          border
+          size="small"
+          max-height="360"
+          @selection-change="function(rows){ haojingSelected = rows; }">
+          <el-table-column type="selection" width="45"></el-table-column>
+          <el-table-column prop="communityId" label="小区ID" width="80"></el-table-column>
+          <el-table-column prop="housetypeId" label="housetype_id" width="110"></el-table-column>
+          <el-table-column prop="buildingNo" label="楼栋号" width="80"></el-table-column>
+          <el-table-column prop="unitNo" label="单元号" width="80"></el-table-column>
+          <el-table-column prop="floor" label="楼层" width="70"></el-table-column>
+          <el-table-column prop="roomNo" label="房间号" min-width="160" show-overflow-tooltip></el-table-column>
+        </el-table>
+        <div v-else-if="haojingEmptyHint" style="padding:24px;text-align:center;color:#8c8c8c;font-size:13px">{{ haojingEmptyHint }}</div>
+      </div>
+      <span slot="footer">
+        <el-button size="small" @click="haojingVisible=false">取消</el-button>
+        <el-button type="primary" size="small" :disabled="!canConfirmSync" @click="confirmHaojingSync">确认同步</el-button>
+      </span>
+    </el-dialog>
+  </div>
+</div>
+
+<script src="https://unpkg.com/vue@2.7.14/dist/vue.min.js"></script>
+<script src="https://unpkg.com/element-ui@2.15.13/lib/index.js"></script>
+<script src="../../../C端外卖场景-20260806/02-Prototype/demo/js/mock-data.js?v=20260813"></script>
+<script src="js/admin-community-list.js?v=20260813"></script>
+<script src="js/admin-community-haojing-sync.js?v=20260813"></script>
+<script>
+new Vue({
+  el: '#app',
+  data: function () {
+    return {
+      allRows: [],
+      filters: { code: '', name: '', contact: '', phone: '' },
+      filterVisible: true,
+      cur: 1,
+      pageSize: 15,
+      haojingVisible: false,
+      haojingTarget: null,
+      haojingSn: '',
+      haojingItems: [],
+      haojingSelected: [],
+      haojingQueried: false,
+      haojingEmptyHint: '',
+    };
+  },
+  computed: {
+    filtered: function () {
+      return filterCommunities(this.allRows, this.filters);
+    },
+    paged: function () {
+      var start = (this.cur - 1) * this.pageSize;
+      return this.filtered.slice(start, start + this.pageSize);
+    },
+    haojingSnTrimmed: function () {
+      return (this.haojingSn || '').trim();
+    },
+    canConfirmSync: function () {
+      return this.haojingQueried && this.haojingSelected && this.haojingSelected.length > 0;
+    },
+  },
+  methods: {
+    refresh: function () {
+      this.allRows = getAdminCommunities();
+    },
+    resetSearch: function () {
+      this.filters = { code: '', name: '', contact: '', phone: '' };
+      this.cur = 1;
+    },
+    openPrototypeIndex: function () {
+      window.open('../index.html', '_blank');
+    },
+    onSettingCommand: function (cmd, row) {
+      if (cmd === 'haojing') this.openHaojingDialog(row);
+    },
+    openHaojingDialog: function (row) {
+      this.haojingTarget = row;
+      this.haojingSn = '';
+      this.haojingItems = [];
+      this.haojingSelected = [];
+      this.haojingQueried = false;
+      this.haojingEmptyHint = '';
+      this.haojingVisible = true;
+    },
+    resetHaojingDialog: function () {
+      this.haojingTarget = null;
+      this.haojingSn = '';
+      this.haojingItems = [];
+      this.haojingSelected = [];
+      this.haojingQueried = false;
+      this.haojingEmptyHint = '';
+    },
+    queryHaojing: function () {
+      var self = this;
+      var res = queryHaojingRooms(this.haojingSn);
+      if (!res.ok) {
+        this.$message.warning(res.message);
+        return;
+      }
+      this.haojingItems = res.items || [];
+      this.haojingQueried = true;
+      if (!this.haojingItems.length) {
+        this.haojingEmptyHint = '未查询到房间，请更换 SN 后重试';
+        this.haojingSelected = [];
+        return;
+      }
+      this.haojingEmptyHint = '';
+      this.$nextTick(function () {
+        var table = self.$refs.haojingTable;
+        if (table) table.toggleAllSelection();
+      });
+      this.$message.success('查询成功，共 ' + this.haojingItems.length + ' 条');
+    },
+    confirmHaojingSync: function () {
+      var self = this;
+      if (!this.canConfirmSync) return;
+      this.$confirm('确认将勾选的 ' + this.haojingSelected.length + ' 条房间同步到「' + this.haojingTarget.name + '」？已存在条目将跳过。', '确认同步', { type: 'warning' })
+        .then(function () {
+          var res = syncHaojingRooms(self.haojingTarget.id, self.haojingSnTrimmed, self.haojingSelected);
+          if (!res.ok) {
+            self.$message.error(res.message);
+            return;
+          }
+          self.$message.success(res.message + '；豪鲸小区ID=' + res.haojingCommunityId);
+          self.haojingVisible = false;
+          self.refresh();
+        })
+        .catch(function () {});
+    },
+  },
+  mounted: function () {
+    this.refresh();
+  },
+});
+</script>
+</body>
+</html>

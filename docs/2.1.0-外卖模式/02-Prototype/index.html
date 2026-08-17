@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>C端外卖场景 · 原型导航</title>
+  <title>C端外卖场景 · 越凡逻辑 · 原型导航</title>
   <link rel="stylesheet" href="css/version-nav-admin.css" />
   <style>
     .wrap { max-width: 720px; margin: 0 auto; padding: 32px 24px; }
@@ -19,9 +19,9 @@
 </head>
 <body data-version-nav="version-index" data-version-nav-theme="hub">
   <div class="wrap">
-    <h1>C 端外卖场景 · 原型</h1>
+    <h1>C 端外卖场景 · 越凡逻辑</h1>
     <p class="sub">
-      版本 <code>C端外卖场景-20260806</code> ·
+      版本 <code>C端外卖场景-越凡逻辑-20260814</code> ·
       <a href="../01-PRD/PRD-C端外卖场景.md">PRD</a> ·
       <a href="../01-PRD/接口契约-C端外卖场景.md">接口契约</a> ·
       <a href="../04-Test/测试用例-C端外卖场景.md">测试用例</a> ·
@@ -31,14 +31,17 @@
     <div class="section-title">推荐审核路径</div>
     <div class="grid">
       <a class="card" href="demo/home.html?seed=1"><h3>1. 首页 · 双入口</h3><p>我要取外卖 / 我要租车</p><span class="tag">起点</span></a>
-      <a class="card" href="demo/takeout-home.html"><h3>2. 外卖车辆列表</h3><p>越凡车 · 单次配送价</p></a>
-      <a class="card" href="demo/takeout-create.html?vehicleId=v6"><h3>3. 外卖下单</h3><p>仅选配送房间</p></a>
-      <a class="card" href="demo/takeout-detail.html?status=pending_load"><h3>4. 订单详情 · 待装货</h3><p>开门码 + 复制给骑手文案</p></a>
-      <a class="card" href="demo/vehicle-load.html?sn=YF001"><h3>5. 扫码装货</h3><p>输码开门 → 关门发车</p></a>
-      <a class="card" href="demo/takeout-detail.html?status=pending_pickup"><h3>6. 订单详情 · 待取货</h3><p>开门取件</p></a>
-      <a class="card" href="demo/orders.html"><h3>7. 订单 Tab</h3><p>全部 / 外卖</p></a>
-      <a class="card" href="admin/C端订单.html"><h3>8. 后台 · C 端订单</h3><p>订单模式：外卖 / 快递 / 用户租赁</p></a>
-      <a class="card" href="admin/设备列表.html"><h3>9. 后台 · 模式设置</h3><p>外卖模式 + 放置点（停靠点必选）</p></a>
+      <a class="card" href="demo/takeout-home.html"><h3>2. 外卖首页</h3><p>未绑地址引导 / 已绑配送码文案</p></a>
+      <a class="card" href="demo/takeout-address-list.html"><h3>3. 地址管理</h3><p>多地址、默认地址、保存二次确认</p></a>
+      <a class="card" href="demo/vehicle-load.html?sn=YF001"><h3>4. 骑手扫码装货</h3><p>手机尾号匹配 → 开门发车 → 生成订单</p></a>
+      <a class="card" href="demo/takeout-detail.html?status=delivering"><h3>5. 订单详情 · 配送中</h3><p>骑手发车后用户可见</p></a>
+      <a class="card" href="demo/takeout-detail.html?status=pending_pickup"><h3>6. 订单详情 · 待取货</h3><p>支付后开门取货</p></a>
+      <a class="card" href="demo/vehicle-pickup.html?sn=YF001"><h3>7. 扫码取货</h3><p>输码 → 支付（含 0 元）→ 开门</p></a>
+      <a class="card" href="demo/orders.html"><h3>8. 订单 Tab</h3><p>全部 / 外卖</p></a>
+      <a class="card" href="admin/C端用户.html"><h3>9. 后台 · C 端用户</h3><p>用户列表与下单记录</p></a>
+      <a class="card" href="admin/C端订单.html"><h3>10. 后台 · C 端订单</h3></a>
+      <a class="card" href="admin/小区列表.html"><h3>11. 后台 · 小区列表</h3><p>租赁/外卖首页 Banner 配置</p></a>
+      <a class="card" href="admin/设备列表.html"><h3>12. 后台 · 模式设置</h3><p>外卖单价（含 0 元）+ 服务时段</p></a>
     </div>
   </div>
   <script src="js/version-nav-config.js"></script>

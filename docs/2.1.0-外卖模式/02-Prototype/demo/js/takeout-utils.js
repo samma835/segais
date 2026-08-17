@@ -1,11 +1,7 @@
-/** 外卖场景 · 工具与文案 */
+/** 外卖场景 · 工具与文案（越凡逻辑） */
 var TAKEOUT_RULES = {
   doorAutoCloseSeconds: (typeof MOCK !== 'undefined' && MOCK.doorAutoCloseSeconds) || 60,
 };
-
-function generateOpenCode() {
-  return String(Math.floor(1000 + Math.random() * 9000));
-}
 
 function getTakeoutPlacementPoint(communityId, vehicle) {
   if (!vehicle) return null;
@@ -24,15 +20,70 @@ function vehicleHasTakeoutPlacement(communityId, vehicle) {
   return !!getTakeoutPlacementPoint(communityId, vehicle);
 }
 
-/** 外卖车辆列表准入：模式 + 单价 + 放置点均已配置 */
-function vehicleTakeoutListEligible(communityId, vehicle) {
+/** 外卖车辆配置完整：模式 + 单价（含 0 元）+ 放置点 + 服务时段 */
+function vehicleTakeoutConfigured(communityId, vehicle) {
   if (!vehicle || !vehicleSupportsMode(vehicle, 'takeout')) return false;
-  if (!vehicle.perDeliveryPrice || vehicle.perDeliveryPrice <= 0) return false;
-  return vehicleHasTakeoutPlacement(communityId, vehicle);
+  if (vehicle.perDeliveryPrice == null) return false;
+  if (!vehicleHasTakeoutPlacement(communityId, vehicle)) return false;
+  if (!vehicle.takeoutServiceStart || !vehicle.takeoutServiceEnd) return false;
+  return true;
 }
 
-function buildRiderCopyText(openCode) {
-  return '机器人送，装货码' + openCode + '。扫描机器人上的二维码，无需人工配送！';
+function vehicleTakeoutListEligible(communityId, vehicle) {
+  return vehicleTakeoutConfigured(communityId, vehicle);
+}
+
+function getCommunityTakeoutVehicles(communityId) {
+  return (typeof getVehicles === 'function' ? getVehicles(communityId) : [])
+    .map(function (base) {
+      return typeof Store !== 'undefined' && Store.getVehicleState ? (Store.getVehicleState(base.id) || base) : base;
+    })
+    .filter(function (v) { return vehicleTakeoutConfigured(communityId, v); });
+}
+
+function aggregateTakeoutServiceInfo(communityId) {
+  var vehicles = getCommunityTakeoutVehicles(communityId);
+  if (!vehicles.length) {
+    return { priceText: '—', serviceHoursText: '—', hasService: false };
+  }
+  var prices = vehicles.map(function (v) { return v.perDeliveryPrice; });
+  var minP = Math.min.apply(null, prices);
+  var maxP = Math.max.apply(null, prices);
+  var priceText;
+  if (minP === maxP) {
+    priceText = '¥' + (minP === 0 ? '0' : formatFenToYuan(minP)) + '/次';
+  } else {
+    priceText = '¥' + formatFenToYuan(minP) + '起';
+  }
+  var starts = vehicles.map(function (v) { return v.takeoutServiceStart; }).filter(Boolean);
+  var ends = vehicles.map(function (v) { return v.takeoutServiceEnd; }).filter(Boolean);
+  var serviceStart = starts.length ? starts.sort()[0] : '09:00';
+  var serviceEnd = ends.length ? ends.sort().reverse()[0] : '20:00';
+  return {
+    priceText: priceText,
+    serviceHoursText: serviceStart + '-' + serviceEnd,
+    hasService: true,
+  };
+}
+
+function buildRiderCopyText(cabinetCode) {
+  return '对骑手：机器人送，手机尾号：' + cabinetCode;
+}
+
+function showTakeoutToast(msg) {
+  var t = document.createElement('div');
+  t.className = 'toast';
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(function () { t.remove(); }, 1800);
+}
+
+function copyTakeoutText(text, msg) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(function () { showTakeoutToast(msg || '已复制'); });
+    return;
+  }
+  showTakeoutToast('请手动复制');
 }
 
 function businessTypeLabel(bt) {
@@ -42,8 +93,7 @@ function businessTypeLabel(bt) {
 }
 
 function takeoutListStatusLabel(status) {
-  if (status === 'pending_pay') return '待支付';
-  if (['pending_load', 'delivering', 'pending_pickup'].indexOf(status) >= 0) return '进行中';
+  if (['delivering', 'pending_pickup'].indexOf(status) >= 0) return '进行中';
   if (status === 'completed') return '已完成';
   if (status === 'cancelled') return '已取消';
   if (status === 'timeout_closed') return '已关闭';
@@ -51,58 +101,20 @@ function takeoutListStatusLabel(status) {
 }
 
 function takeoutSubStatusLabel(status) {
-  var map = { pending_load: '待装货', delivering: '配送中', pending_pickup: '待取货' };
+  var map = { delivering: '配送中', pending_pickup: '待取货' };
   return map[status] || '';
 }
 
-function buildEarlyPickupLinkHtml() {
-  return '<div class="takeout-early-pickup-wrap">' +
-    '<button type="button" class="takeout-early-pickup-link" id="btn-early-pickup">车辆尚未到站，提前取出</button>' +
-    '</div>';
-}
-
-function promptEarlyPickup(orderNo, onSuccess, options) {
-  options = options || {};
-  var requireCode = !!options.requireCode;
-  function afterConfirm() {
-    if (requireCode) {
-      var markRes = Store.markEarlyPickup(orderNo);
-      if (!markRes.ok) {
-        alert(markRes.message || '操作失败');
-        return false;
-      }
-      if (typeof onSuccess === 'function') onSuccess(markRes.order);
-      return true;
-    }
-    var res = Store.earlyPickupTakeoutOrder(orderNo);
-    if (!res.ok) {
-      alert(res.message || '操作失败');
-      return false;
-    }
-    if (typeof onSuccess === 'function') onSuccess(res.order);
-    return true;
-  }
-  var message = requireCode
-    ? '车辆尚在配送途中，提前取出须输入开门码。请确认您已到达车辆旁，可安全取走外卖。'
-    : '车辆尚在配送途中，提前取出将立即开门。请确认您已到达车辆旁，可安全取走外卖。';
-  if (typeof showMobileConfirm === 'function') {
-    showMobileConfirm({
-      title: '提前取出',
-      message: message,
-      confirmText: '继续取出',
-      cancelText: '取消',
-      onConfirm: function () {
-        return afterConfirm();
-      },
-    });
-    return;
-  }
-  if (!window.confirm(message)) return;
-  afterConfirm();
+function verifyCabinetCode(code, expected) {
+  return String(code || '').trim() === String(expected || '').trim();
 }
 
 function verifyTakeoutOpenCode(order, code) {
-  return String(code || '').trim() === String(order.openCode || '');
+  return verifyCabinetCode(code, order.openCode || order.cabinetCode);
+}
+
+function buildTakeoutPickupLandingUrl(sn) {
+  return 'vehicle-pickup.html?sn=' + encodeURIComponent(sn || 'YF001') + '&pickup=1';
 }
 
 function formatTakeoutDeliveryRoom(order) {
@@ -115,46 +127,244 @@ function formatTakeoutDeliveryRoom(order) {
 
 function getTakeoutOrderContactPhone(order) {
   if (order && order.userPhone) return order.userPhone;
+  if (order && order.recipientPhone) return order.recipientPhone;
   if (typeof MOCK !== 'undefined' && MOCK.userPhone) return MOCK.userPhone;
   return '';
 }
 
-function buildLoadCodeGuideHtml(order) {
-  return '<div class="door-code-guide">' +
-    '<div class="door-code-guide-title">如何获取开门码</div>' +
-    '<div class="door-code-guide-item">' +
-    '<div class="door-code-guide-visual" aria-hidden="true">' +
-    '<div class="door-code-mock-receipt">' +
-    '<div class="door-code-mock-receipt-hd">外卖小票</div>' +
-    '<div class="door-code-mock-receipt-line"></div>' +
-    '<div class="door-code-mock-receipt-line short"></div>' +
-    '<div class="door-code-mock-receipt-row door-code-mock-receipt-remark"><span>备注</span><span>开门码 4 位数字</span></div>' +
-    '</div></div>' +
-    '<div class="door-code-guide-text">' +
-    '<strong>方式一：查看小票备注</strong>' +
-    '<p>顾客下单时会在小票备注中填写 4 位开门码，请仔细查看备注栏。</p>' +
-    '</div></div>' +
-    '<div class="door-code-guide-item">' +
-    '<div class="door-code-guide-visual" aria-hidden="true">' +
-    '<div class="door-code-mock-phone">' +
-    '<div class="door-code-mock-phone-icon">' + (typeof antIcon === 'function' ? antIcon('phone-outlined', 22) : '📞') + '</div>' +
-    '<div class="door-code-mock-phone-btn">电话联系顾客</div>' +
-    '</div></div>' +
-    '<div class="door-code-guide-text">' +
-    '<strong>方式二：电话联系顾客</strong>' +
-    '<p>若小票无备注，可电话联系下单顾客，询问 4 位开门码后再输入开门。</p>' +
-    '</div></div></div>';
+function buildRiderOtpHeaderHtml() {
+  return '<div class="yuefan-otp-header" id="door-otp-header">' +
+    '<div class="yuefan-otp-title">输入客户<strong class="yuefan-highlight">真实</strong>手机后四位</div>' +
+    '<div class="yuefan-otp-sub">虚拟号无效</div>' +
+    '<button type="button" class="yuefan-otp-hint-btn" id="btn-otp-hint">查看小票备注或致电顾客获取</button>' +
+    '</div>';
 }
 
-function buildDoorOtpInputHtml() {
+function buildRiderLoadIntroHtml() {
+  return '<div class="door-load-intro-card">' +
+    '<div class="door-load-intro-head">' +
+    '<div class="door-load-intro-badge">舱门已开</div>' +
+    '<p class="door-load-intro-title">请装货后关门发车</p>' +
+    '<p class="door-load-intro-sub">机器人将自动配送至顾客房间门口</p>' +
+    '</div>' +
+    '<div class="door-load-intro-section">' +
+    '<div class="door-load-intro-label">机器人上门优势</div>' +
+    '<ul class="door-load-intro-list">' +
+    '<li><span class="door-load-intro-dot"></span>顾客无需下楼，外卖直达房间门口</li>' +
+    '<li><span class="door-load-intro-dot"></span>无接触配送，减少楼道人员往来</li>' +
+    '<li><span class="door-load-intro-dot"></span>按小区路线自动配送，省心省力</li>' +
+    '</ul></div>' +
+    '<div class="door-load-intro-section">' +
+    '<div class="door-load-intro-label">装货操作步骤</div>' +
+    '<ol class="door-load-intro-steps">' +
+    '<li>将外卖放入机器人舱内，摆放稳固</li>' +
+    '<li>确认舱内无遗留物品挡门</li>' +
+    '<li>点击「关门发车」，订单自动创建</li>' +
+    '</ol></div></div>';
+}
+
+function buildDoorOtpInputHtml(label) {
   return '<div class="door-otp-section" id="door-code-section">' +
-    '<label class="door-otp-label">请输入 4 位开门码</label>' +
+    (label ? '<label class="door-otp-label">' + label + '</label>' : '') +
     '<div class="door-otp-row" id="door-otp-row">' +
-    '<input class="door-otp-box" type="tel" maxlength="1" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" aria-label="开门码第1位" />' +
-    '<input class="door-otp-box" type="tel" maxlength="1" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" aria-label="开门码第2位" />' +
-    '<input class="door-otp-box" type="tel" maxlength="1" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" aria-label="开门码第3位" />' +
-    '<input class="door-otp-box" type="tel" maxlength="1" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" aria-label="开门码第4位" />' +
+    '<input class="door-otp-box" type="tel" maxlength="1" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" aria-label="第1位" />' +
+    '<input class="door-otp-box" type="tel" maxlength="1" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" aria-label="第2位" />' +
+    '<input class="door-otp-box" type="tel" maxlength="1" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" aria-label="第3位" />' +
+    '<input class="door-otp-box" type="tel" maxlength="1" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" aria-label="第4位" />' +
     '</div></div>';
+}
+
+function buildYuefanLoadCarouselHtml() {
+  var slides = [
+    {
+      title: '怎么获取手机号后四位',
+      body: '<p><strong>1.</strong> 查看顾客<strong class="yuefan-highlight">小票备注</strong>信息</p>' +
+        '<div class="yuefan-receipt-mock">小票<br><span>手机尾号：XXXX</span></div>' +
+        '<p style="margin-top:10px"><strong>2.</strong> 美团、饿了么顾客电话均为<strong class="yuefan-link">虚拟号码</strong>，致电顾客获取<strong class="yuefan-link">真实手机尾号</strong></p>',
+    },
+    {
+      title: '我是住户如何取货？',
+      body: '<p><strong>1.</strong> 点击「我要取货」开舱取货</p>' +
+        '<a href="vehicle-pickup.html" class="yuefan-resident-btn" id="btn-resident-pickup">我要取货 ›</a>',
+    },
+  ];
+  var dots = slides.map(function (_, i) {
+    return '<span class="yuefan-carousel-dot' + (i === 0 ? ' active' : '') + '" data-index="' + i + '"></span>';
+  }).join('');
+  var slideHtml = slides.map(function (s, i) {
+    return '<div class="yuefan-carousel-slide' + (i === 0 ? ' active' : '') + '" data-index="' + i + '">' +
+      '<div class="yuefan-carousel-title">' + s.title + '</div>' + s.body + '</div>';
+  }).join('');
+  return '<div class="yuefan-carousel" id="yuefan-carousel">' + slideHtml +
+    '<div class="yuefan-carousel-dots">' + dots + '</div>' +
+    '<button type="button" class="btn btn-mint btn-block" id="btn-carousel-know">我知道了</button></div>';
+}
+
+function bindYuefanCarousel(root) {
+  if (!root) return;
+  var slides = root.querySelectorAll('.yuefan-carousel-slide');
+  var dots = root.querySelectorAll('.yuefan-carousel-dot');
+  var idx = 0;
+  function show(i) {
+    idx = i;
+    slides.forEach(function (el, n) { el.classList.toggle('active', n === i); });
+    dots.forEach(function (el, n) { el.classList.toggle('active', n === i); });
+  }
+  dots.forEach(function (dot) {
+    dot.addEventListener('click', function () {
+      show(Number(dot.getAttribute('data-index')) || 0);
+    });
+  });
+  var know = root.querySelector('#btn-carousel-know');
+  if (know) know.addEventListener('click', function () { root.style.display = 'none'; });
+}
+
+function buildTakeoutGuidePhoneBindMock() {
+  return '<div class="tg-phone">' +
+    '<div class="tg-phone-notch"></div>' +
+    '<div class="tg-phone-screen">' +
+    '<div class="tg-mock-title">新增收货地址</div>' +
+    '<div class="tg-mock-field"><strong>手机号</strong><br/>183****1454</div>' +
+    '<div class="tg-mock-field"><strong>楼栋/单元/房间</strong><br/>3栋1单元1202</div>' +
+    '<span class="tg-mock-btn orange">保存</span></div></div>';
+}
+
+function buildTakeoutGuidePhoneConfirmMock() {
+  return '<div class="tg-phone">' +
+    '<div class="tg-phone-notch"></div>' +
+    '<div class="tg-phone-screen">' +
+    '<div class="tg-mock-dialog">' +
+    '<div class="tg-mock-title" style="margin-bottom:4px">① 收货信息确认</div>' +
+    '<div class="tg-mock-warn">若地址填写错误，外卖会送错房间哦~</div>' +
+    '<div class="tg-mock-row"><span>手机号</span><span class="val">183****1454</span></div>' +
+    '<div class="tg-mock-row"><span>收货点</span><span class="val">1202</span></div>' +
+    '<div class="tg-mock-actions">' +
+    '<span class="tg-mock-btn outline">去修改</span>' +
+    '<span class="tg-mock-btn primary">确认</span>' +
+    '</div></div></div></div>';
+}
+
+function buildTakeoutGuidePhoneCopyMock(codeText) {
+  return '<div class="tg-phone">' +
+    '<div class="tg-phone-notch"></div>' +
+    '<div class="tg-phone-screen">' +
+    '<div class="tg-mock-title">我要取外卖</div>' +
+    '<div class="tg-mock-code-box tg-highlight-box">' + codeText +
+    '<span class="tg-mock-copy">复制</span></div></div></div>';
+}
+
+function buildTakeoutGuidePhoneRemarkMock(codeText) {
+  return '<div class="tg-phone">' +
+    '<div class="tg-phone-notch"></div>' +
+    '<div class="tg-phone-screen">' +
+    '<div class="tg-mock-title">添加备注</div>' +
+    '<div class="tg-mock-remark tg-highlight-box">' + codeText + '</div>' +
+    '<div class="tg-arrow">↓</div>' +
+    '<div class="tg-mock-submit tg-highlight-box">提交订单</div>' +
+    '</div></div>';
+}
+
+function buildTakeoutGuidePhoneCheckoutMock() {
+  return '<div class="tg-phone">' +
+    '<div class="tg-phone-notch"></div>' +
+    '<div class="tg-phone-screen">' +
+    '<div class="tg-mock-title">确认订单</div>' +
+    '<div class="tg-mock-checkout-row tg-highlight-box"><span>备注</span><span style="color:#999">点击填写 ›</span></div>' +
+    '<div class="tg-arrow">↘</div>' +
+    '</div></div>';
+}
+
+function buildTakeoutGuidePhoneHomeMock() {
+  return '<div class="tg-phone">' +
+    '<div class="tg-phone-notch"></div>' +
+    '<div class="tg-phone-screen">' +
+    '<div class="tg-mock-title">我要取外卖</div>' +
+    '<div class="tg-mock-field" style="text-align:center;padding:12px 6px">绑定地址<br/><span style="color:#1677ff">机器人 3分钟 送外卖上楼</span></div>' +
+  '</div></div>';
+}
+
+function buildTakeoutUsageGuideVisualHtml() {
+  var code = (typeof getUserCabinetCode === 'function' ? getUserCabinetCode() : '') || '1454';
+  var codeText = buildRiderCopyText(code);
+  return '<div class="takeout-usage-guide-panel" role="dialog" aria-modal="true">' +
+    '<div class="takeout-usage-guide-hd">' +
+    '<h3>使用指南</h3>' +
+    '<button type="button" class="takeout-usage-guide-close" aria-label="关闭">×</button>' +
+    '</div>' +
+    '<div class="takeout-usage-guide-scroll">' +
+
+    '<section class="takeout-usage-guide-step">' +
+    '<div class="takeout-usage-guide-badge">01</div>' +
+    '<div class="takeout-usage-guide-card">' +
+    '<p class="takeout-usage-guide-title">打开<span class="tg-hl">「我要取外卖」</span>，查看本小区<span class="tg-hl">收费标准</span>与<span class="tg-hl">服务时段</span></p>' +
+    '<div class="takeout-usage-guide-phones" style="justify-content:center">' +
+    buildTakeoutGuidePhoneHomeMock() +
+    '</div>' +
+    '<p class="takeout-usage-guide-foot">首次使用请先<span class="tg-hl-red">绑定收货地址</span></p>' +
+    '</div></section>' +
+
+    '<section class="takeout-usage-guide-step">' +
+    '<div class="takeout-usage-guide-badge">02</div>' +
+    '<div class="takeout-usage-guide-card">' +
+    '<p class="takeout-usage-guide-title">绑定您的<span class="tg-hl">手机号</span>及<span class="tg-hl">房间号</span>，再确认收货信息</p>' +
+    '<div class="takeout-usage-guide-phones">' +
+    buildTakeoutGuidePhoneBindMock() +
+    buildTakeoutGuidePhoneConfirmMock() +
+    '</div>' +
+    '<p class="takeout-usage-guide-foot">保存前会弹出<span class="tg-hl-red">收货信息确认</span>，请仔细核对房间号</p>' +
+    '</div></section>' +
+
+    '<section class="takeout-usage-guide-step">' +
+    '<div class="takeout-usage-guide-badge">03</div>' +
+    '<div class="takeout-usage-guide-card">' +
+    '<p class="takeout-usage-guide-title">外卖平台<span class="tg-hl">备注配送码</span>：把系统文案复制到外卖平台备注栏，确认并提交订单</p>' +
+    '<div class="takeout-usage-guide-phones grid4">' +
+    buildTakeoutGuidePhoneCopyMock(codeText) +
+    buildTakeoutGuidePhoneCheckoutMock() +
+    buildTakeoutGuidePhoneRemarkMock(codeText) +
+    '<div class="tg-phone"><div class="tg-phone-notch"></div><div class="tg-phone-screen">' +
+    '<div class="tg-mock-title">确认订单</div>' +
+    '<div class="tg-mock-checkout-row"><span>备注</span><span style="font-size:7px;color:#1677ff">已填写</span></div>' +
+    '<div class="tg-mock-submit tg-highlight-box">提交订单</div></div></div>' +
+    '</div>' +
+    '<p class="takeout-usage-guide-foot">文案示例：<span class="tg-hl-red">' + codeText + '</span></p>' +
+    '</div></section>' +
+
+    '<section class="takeout-usage-guide-step">' +
+    '<div class="takeout-usage-guide-badge">04</div>' +
+    '<div class="takeout-usage-guide-card">' +
+    '<p class="takeout-usage-guide-title">骑手装货发车后，机器人送达<span class="tg-hl">房间门口</span>，到站<span class="tg-hl-orange">扫码支付</span>取货</p>' +
+    '<p class="takeout-usage-guide-foot">车辆到站后将收到通知，按提示输入手机号后 4 位完成取货</p>' +
+    '</div></section>' +
+
+    '</div>' +
+    '<div class="takeout-usage-guide-ft">' +
+    '<button type="button" class="takeout-usage-guide-done">我知道了</button>' +
+    '</div></div>';
+}
+
+function closeTakeoutUsageGuideOverlay() {
+  var overlay = document.getElementById('takeout-usage-guide-overlay');
+  if (overlay) overlay.remove();
+}
+
+function openTakeoutUsageGuideSheet() {
+  closeTakeoutUsageGuideOverlay();
+  var overlay = document.createElement('div');
+  overlay.id = 'takeout-usage-guide-overlay';
+  overlay.className = 'takeout-usage-guide-overlay';
+  overlay.innerHTML = buildTakeoutUsageGuideVisualHtml();
+  if (typeof mountPhoneModalOverlay === 'function') {
+    mountPhoneModalOverlay(overlay);
+  } else {
+    var shell = document.querySelector('.phone-shell');
+    (shell || document.body).appendChild(overlay);
+  }
+  overlay.querySelector('.takeout-usage-guide-close').addEventListener('click', closeTakeoutUsageGuideOverlay);
+  overlay.querySelector('.takeout-usage-guide-done').addEventListener('click', closeTakeoutUsageGuideOverlay);
+  overlay.addEventListener('click', function (e) {
+    if (e.target === overlay) closeTakeoutUsageGuideOverlay();
+  });
 }
 
 function bindDoorOtpInput(rowEl) {
@@ -188,8 +398,6 @@ function bindDoorOtpInput(rowEl) {
 }
 
 function showPhoneCenterDialog(options) {
-  var shell = document.querySelector('.phone-shell');
-  var host = shell || document.body;
   var overlay = document.createElement('div');
   overlay.className = 'phone-center-overlay';
   overlay.innerHTML =
@@ -197,10 +405,15 @@ function showPhoneCenterDialog(options) {
     '<h3 class="phone-center-dialog-title">' + (options.title || '提示') + '</h3>' +
     '<div class="phone-center-dialog-body">' + (options.contentHtml || '') + '</div>' +
     '<div class="phone-center-dialog-actions">' +
-    '<button type="button" class="btn btn-mint phone-center-dialog-confirm">' + (options.confirmText || '确定') + '</button>' +
-  (options.cancelText === '' ? '' : '<button type="button" class="btn btn-ghost phone-center-dialog-cancel">' + (options.cancelText || '取消') + '</button>') +
+    '<button type="button" class="btn btn-ghost phone-center-dialog-cancel">' + (options.cancelText || '去修改') + '</button>' +
+    '<button type="button" class="btn btn-mint phone-center-dialog-confirm">' + (options.confirmText || '确认') + '</button>' +
     '</div></div>';
-  host.appendChild(overlay);
+  if (typeof mountPhoneModalOverlay === 'function') {
+    mountPhoneModalOverlay(overlay);
+  } else {
+    var shell = document.querySelector('.phone-shell');
+    (shell || document.body).appendChild(overlay);
+  }
 
   function close() {
     overlay.remove();
@@ -209,62 +422,113 @@ function showPhoneCenterDialog(options) {
   overlay.addEventListener('click', function (e) {
     if (e.target === overlay) close();
   });
-  var cancelBtn = overlay.querySelector('.phone-center-dialog-cancel');
-  if (cancelBtn) cancelBtn.addEventListener('click', close);
+  overlay.querySelector('.phone-center-dialog-cancel').addEventListener('click', function () {
+    if (options.onCancel) options.onCancel();
+    close();
+  });
   overlay.querySelector('.phone-center-dialog-confirm').addEventListener('click', function () {
     if (options.onConfirm) options.onConfirm();
     close();
   });
 }
 
+function promptAddressSaveConfirm(payload, onConfirm) {
+  var room = payload.destinationRoom
+    ? payload.destinationRoom.buildingName + payload.destinationRoom.unitName + payload.destinationRoom.roomName
+    : payload.addressText || '—';
+  showPhoneCenterDialog({
+    title: '① 收货信息确认',
+    contentHtml:
+      '<div class="addr-confirm-warn">若地址填写错误，外卖会送错房间哦~</div>' +
+      '<div class="addr-confirm-row"><span>手机号</span><strong class="addr-confirm-val">' + payload.recipientPhone + '</strong></div>' +
+      '<div class="addr-confirm-row"><span>收货点</span><div><strong class="addr-confirm-val">' + room + '</strong><div class="addr-confirm-sub">（房间号）</div></div></div>',
+    confirmText: '确认',
+    cancelText: '去修改',
+    onConfirm: onConfirm,
+  });
+}
+
+function promptRiderAddressConfirm(match, onConfirm) {
+  var phone = maskPhone(match.recipientPhone || match.accountPhone);
+  showPhoneCenterDialog({
+    title: '确认收货信息',
+    contentHtml:
+      '<p class="door-confirm-tip">请核对送达房间，确认无误后再开门装货。</p>' +
+      '<div class="yuefan-addr-pick-confirm">' +
+      '<div class="yuefan-addr-pick-addr">' + (match.addressText || '—') + '</div>' +
+      '<div class="yuefan-addr-pick-phone">' + phone + '</div>' +
+      '</div>',
+    confirmText: '确认开门',
+    cancelText: '返回修改',
+    onConfirm: onConfirm,
+  });
+}
+
+function buildRiderAddressPickItemHtml(addr) {
+  return '<div class="yuefan-addr-pick-item" data-id="' + addr.id + '">' +
+    '<div class="yuefan-addr-pick-addr">' + (addr.addressText || '—') + '</div>' +
+    '<div class="yuefan-addr-pick-phone">' + maskPhone(addr.recipientPhone) + '</div>' +
+    '</div>';
+}
+
+function promptRiderAddressPickSheet(matches, onPick) {
+  var selectedId = matches.length === 1 ? matches[0].id : '';
+  showMobileSheet({
+    title: '请选择收货地址',
+    contentHtml:
+      '<p class="door-confirm-tip door-confirm-tip-center">匹配到多个地址，请选择本次装货对应的收货地址。</p>' +
+      '<div class="yuefan-addr-pick-list" id="sheet-addr-pick-list">' +
+      matches.map(buildRiderAddressPickItemHtml).join('') +
+      '</div>',
+    confirmText: '确认开门',
+    cancelText: '取消',
+    onOpen: function (bodyEl) {
+      var items = bodyEl.querySelectorAll('.yuefan-addr-pick-item');
+      function selectItem(el) {
+        items.forEach(function (x) { x.classList.remove('selected'); });
+        el.classList.add('selected');
+        selectedId = el.getAttribute('data-id');
+      }
+      items.forEach(function (el) {
+        el.onclick = function () { selectItem(el); };
+      });
+      if (selectedId) {
+        var preset = bodyEl.querySelector('.yuefan-addr-pick-item[data-id="' + selectedId + '"]');
+        if (preset) selectItem(preset);
+      }
+    },
+    onConfirm: function () {
+      if (!selectedId) {
+        if (typeof showTakeoutToast === 'function') showTakeoutToast('请先选择收货地址');
+        else alert('请先选择收货地址');
+        return false;
+      }
+      var addr = matches.find(function (a) { return a.id === selectedId; });
+      if (addr && typeof onPick === 'function') onPick(addr);
+    },
+  });
+}
+
 function buildPickupGuideHtml() {
   return '<div class="door-guide-card">' +
     '<strong>取货指引</strong>' +
-    '1. 确认无人车已到达指定位置<br/>' +
-    '2. 在订单详情查看 4 位开门码<br/>' +
-    '3. 输入开门码并点击开门取走外卖<br/>' +
-    '4. 点击「关门完成取货」' +
+    '1. 输入手机号后 4 位<br/>' +
+    '2. 支付配送费（0 元则直接确认）<br/>' +
+    '3. 开门取走外卖并关门完成' +
     '</div>';
 }
 
 function promptPickupDoorRoomConfirm(order, onConfirm) {
   var room = formatTakeoutDeliveryRoom(order);
-  var contentHtml =
-    '<p class="door-confirm-tip">请核对收货房间是否与您的订单一致，确认无误后再开门取货。</p>' +
-    '<div class="door-confirm-room">' + room + '</div>';
   showPhoneCenterDialog({
     title: '确认收货房间',
-    contentHtml: contentHtml,
+    contentHtml:
+      '<p class="door-confirm-tip">请核对收货房间是否与您的订单一致，确认无误后再开门取货。</p>' +
+      '<div class="door-confirm-room">' + room + '</div>',
     confirmText: '确认开门',
     cancelText: '返回修改',
-    onConfirm: function () {
-      if (typeof onConfirm === 'function') onConfirm();
-    },
+    onConfirm: onConfirm,
   });
-}
-
-function promptLoadDoorRoomConfirm(order, onConfirm) {
-  var room = formatTakeoutDeliveryRoom(order);
-  var contentHtml =
-    '<p class="door-confirm-tip">请核对送达房间是否与外卖订单一致，确认无误后再开门装货。</p>' +
-    '<div class="door-confirm-room">' + room + '</div>';
-  showPhoneCenterDialog({
-    title: '确认收货房间',
-    contentHtml: contentHtml,
-    confirmText: '确认开门',
-    cancelText: '返回修改',
-    onConfirm: function () {
-      if (typeof onConfirm === 'function') onConfirm();
-    },
-  });
-}
-
-function bindEarlyPickupButton(orderNo, onSuccess, options) {
-  var btn = document.getElementById('btn-early-pickup');
-  if (!btn) return;
-  btn.onclick = function () {
-    promptEarlyPickup(orderNo, onSuccess, options);
-  };
 }
 
 function orderDetailHref(order) {
@@ -283,4 +547,26 @@ function formatDoorCountdown(sec) {
   var m = Math.floor(sec / 60);
   var s = sec % 60;
   return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+}
+
+function formatTakeoutAmountYuan(order) {
+  if (!order) return '0.00';
+  if (order.amountFen != null) return formatFenToYuan(order.amountFen);
+  return Number(order.amount || 0).toFixed(2);
+}
+
+function isTakeoutUnpaid(order) {
+  return order && order.payStatus !== 'success' && order.status === 'pending_pickup';
+}
+
+function getCommunityIdForVehicleSn(sn) {
+  var found = null;
+  ['c1', 'c2', 'c3', 'c4', 'c5'].forEach(function (cid) {
+    (typeof getVehicles === 'function' ? getVehicles(cid) : []).forEach(function (v) {
+      if (v.sn === sn) found = cid;
+    });
+  });
+  if (found) return found;
+  if (typeof Store !== 'undefined' && Store.getCommunityId) return Store.getCommunityId();
+  return 'c1';
 }

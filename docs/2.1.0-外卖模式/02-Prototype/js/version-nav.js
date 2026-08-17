@@ -1,4 +1,4 @@
-/** 本版本原型统一侧栏 · 设备运营模式-20260805 */
+/** 本版本原型统一侧栏 · C端外卖场景-越凡逻辑-20260814 */
 
 function versionNavZone() {
   var path = window.location.pathname || '';
@@ -51,8 +51,14 @@ function resolveDemoNavActiveId(bodyId) {
       if (params.get('phone') === 'unbound') return 'mine-unbound';
       if (params.get('login') === 'out') return 'mine-logged-out';
     }
+    if (bodyId === 'takeout-home' && params.get('community') === 'c5') {
+      return 'takeout-home-no-service';
+    }
     if (bodyId === 'vehicle-load' && params.get('demoStatus') === 'delivering') {
       return 'vehicle-load-delivering';
+    }
+    if (bodyId === 'takeout-address' || bodyId === 'takeout-address-edit') {
+      return 'takeout-address';
     }
   } catch (e) {
     /* ignore */
@@ -74,16 +80,15 @@ function detectVersionNavActiveId() {
     /* ignore */
   }
 
+  if (/\/admin\/C端用户/.test(path)) return 'admin-c-users';
   if (/\/admin\/C端订单/.test(path)) return 'admin-c-orders';
+  if (/\/admin\/小区列表/.test(path)) return 'admin-communities';
   if (/\/admin\/设备列表/.test(path)) return 'admin-devices';
-  if (/\/admin\/设备详情/.test(path)) {
-    if (sn === 'SN-T9-002') return 'admin-detail-busy';
-    return 'admin-detail-idle';
-  }
+  if (/\/admin\/设备详情/.test(path)) return 'admin-devices';
   if (/\/workbench\/vehicles/.test(path)) return 'wb-vehicles';
   if (/\/workbench\/home-compartment/.test(path)) return 'wb-home';
   if (/\/demo\/index\.html/.test(path) || /\/demo\/?$/.test(path)) return 'demo-hub';
-  if (/\/prototype\/index\.html/.test(path) || /\/prototype\/?$/.test(path)) return 'version-index';
+  if (/\/index\.html/.test(path) && !/\/demo\//.test(path)) return 'version-index';
   return '';
 }
 
@@ -99,78 +104,26 @@ function setVersionNavActive(activeId) {
   });
 }
 
-function renderVersionNavAdmin(activeId) {
-  var app = document.getElementById('app');
-  if (!app || app.querySelector('.version-nav-sidebar-admin')) {
-    setVersionNavActive(activeId);
-    return;
-  }
-
-  if (!app.querySelector('.version-nav-main') && !app.querySelector('.main')) {
-    var wrap = document.createElement('div');
-    wrap.className = 'version-nav-main';
-    while (app.firstChild) wrap.appendChild(app.firstChild);
-    app.appendChild(wrap);
-  }
-  app.classList.add('version-nav-admin-layout');
-
-  var meta = VERSION_NAV_META || {};
-  var aside = document.createElement('aside');
-  aside.className = 'version-nav-sidebar-admin sidebar';
-  aside.innerHTML =
-    '<div class="sidebar-logo">' +
-    '<div><div class="sidebar-logo-text">' +
-    (meta.title || '原型导航') +
-    '</div>' +
-    (meta.badge ? '<div class="sidebar-badge">' + meta.badge + '</div>' : '') +
-    '</div></div>' +
-    '<div class="sidebar-scroll">' +
-    (VERSION_NAV_GROUPS || [])
-      .map(function (g) {
-        return (
-          '<div class="group-label">' +
-          g.title +
-          '</div>' +
-          (g.items || [])
-            .map(function (item) {
-              var active = item.id === activeId ? ' active' : '';
-              return (
-                '<a class="menu-item' +
-                active +
-                '" data-version-nav-id="' +
-                item.id +
-                '" href="' +
-                resolveVersionNavHref(item.href) +
-                '">' +
-                (item.label || '') +
-                '</a>'
-              );
-            })
-            .join('')
-        );
-      })
-      .join('') +
-    '</div>' +
-    '<div class="menu-foot">仅本版本页面<br/>' +
-    (meta.versionDir || '') +
-    '</div>';
-
-  app.insertBefore(aside, app.firstChild);
+function versionNavIcon(name, size) {
+  size = size || 16;
+  if (typeof antIcon === 'function') return antIcon(name, size);
+  return (
+    '<iconify-icon icon="ant-design:' +
+    (name || 'link-outlined') +
+    '" width="' +
+    size +
+    '" height="' +
+    size +
+    '"></iconify-icon>'
+  );
 }
 
-function renderVersionNavDemo(activeId) {
-  if (document.querySelector('.demo-sidebar.version-nav-demo')) {
-    setVersionNavActive(activeId);
-    return;
-  }
-
+function buildVersionNavSidebarHtml(activeId) {
   var meta = VERSION_NAV_META || {};
-  var aside = document.createElement('aside');
-  aside.className = 'demo-sidebar version-nav-demo';
-  aside.innerHTML =
+  return (
     '<div class="demo-sidebar-head">' +
     '<div class="demo-sidebar-logo rental">' +
-    (typeof antIcon === 'function' ? antIcon('car-outlined', 20) : '') +
+    versionNavIcon('shopping-outlined', 20) +
     '</div>' +
     '<div><div class="demo-sidebar-title">' +
     (meta.title || '原型导航') +
@@ -197,7 +150,7 @@ function renderVersionNavDemo(activeId) {
                 resolveVersionNavHref(item.href) +
                 '">' +
                 '<span class="demo-nav-icon">' +
-                (typeof antIcon === 'function' ? antIcon(item.icon || 'link-outlined', 16) : '') +
+                versionNavIcon(item.icon || 'link-outlined', 16) +
                 '</span>' +
                 '<span class="demo-nav-label">' +
                 (item.label || '') +
@@ -211,11 +164,54 @@ function renderVersionNavDemo(activeId) {
       .join('') +
     '</nav>' +
     '<div class="demo-sidebar-foot">' +
-    '<button type="button" class="demo-reset-btn" onclick="typeof Store!==\'undefined\'&&Store.resetDemo&&Store.resetDemo()">重置 Demo 数据</button>' +
+    (typeof Store !== 'undefined' && Store.resetDemo
+      ? '<button type="button" class="demo-reset-btn" onclick="Store.resetDemo()">重置 Demo 数据</button>'
+      : '') +
     '<a class="demo-reset-btn demo-sidebar-home" href="' +
     resolveVersionNavHref('index.html') +
-    '">版本首页</a></div>';
+    '">版本首页</a>' +
+    '<div class="version-nav-sidebar-dir">' +
+    (meta.versionDir || '') +
+    '</div></div>'
+  );
+}
 
+function ensureVersionNavSidebar(activeId) {
+  var aside = document.querySelector('.version-nav-sidebar');
+  if (aside) {
+    setVersionNavActive(activeId);
+    return aside;
+  }
+
+  aside = document.createElement('aside');
+  aside.className = 'demo-sidebar version-nav-sidebar';
+  aside.innerHTML = buildVersionNavSidebarHtml(activeId);
+  return aside;
+}
+
+function renderVersionNavAdmin(activeId) {
+  var app = document.getElementById('app');
+  if (!app) return;
+
+  var aside = ensureVersionNavSidebar(activeId);
+  if (!app.querySelector('.version-nav-sidebar')) {
+    aside.classList.add('version-nav-sidebar--admin');
+    app.insertBefore(aside, app.firstChild);
+    app.classList.add('version-nav-admin-layout');
+    if (!app.querySelector('.version-nav-main') && app.querySelector('.main')) {
+      app.querySelector('.main').classList.add('version-nav-main');
+    }
+  }
+  setVersionNavActive(activeId);
+}
+
+function renderVersionNavDemo(activeId) {
+  if (document.querySelector('.version-nav-sidebar')) {
+    setVersionNavActive(activeId);
+    return;
+  }
+
+  var aside = ensureVersionNavSidebar(activeId);
   document.body.classList.add('has-demo-sidebar');
   var layout = document.querySelector('.app-layout');
   if (layout) layout.prepend(aside);
@@ -223,57 +219,21 @@ function renderVersionNavDemo(activeId) {
 }
 
 function renderVersionNavHub(activeId) {
-  if (document.querySelector('.version-nav-hub')) {
+  if (document.querySelector('.version-nav-sidebar')) {
     setVersionNavActive(activeId);
     return;
   }
 
-  var meta = VERSION_NAV_META || {};
   document.body.classList.add('version-nav-hub-body');
-  var aside = document.createElement('aside');
-  aside.className = 'version-nav-hub';
-  aside.innerHTML =
-    '<div class="version-nav-hub-head"><strong>' +
-    (meta.title || '原型导航') +
-    '</strong><span>' +
-    (meta.badge || '') +
-    '</span></div>' +
-    (VERSION_NAV_GROUPS || [])
-      .map(function (g) {
-        return (
-          '<div class="version-nav-hub-group"><div class="version-nav-hub-group-title">' +
-          g.title +
-          '</div>' +
-          (g.items || [])
-            .map(function (item) {
-              var active = item.id === activeId ? ' active' : '';
-              return (
-                '<a class="version-nav-hub-item' +
-                active +
-                '" data-version-nav-id="' +
-                item.id +
-                '" href="' +
-                resolveVersionNavHref(item.href) +
-                '">' +
-                (item.label || '') +
-                '</a>'
-              );
-            })
-            .join('') +
-          '</div>'
-        );
-      })
-      .join('') +
-    '<div class="version-nav-hub-foot">' +
-    (meta.versionDir || '') +
-    '</div>';
+  var aside = ensureVersionNavSidebar(activeId);
+  aside.classList.add('version-nav-sidebar--hub');
 
-  var wrap = document.querySelector('.wrap') || document.body;
-  if (wrap === document.body) {
-    document.body.insertBefore(aside, document.body.firstChild);
-  } else {
-    wrap.parentNode.insertBefore(aside, wrap);
+  var wrap = document.querySelector('.wrap');
+  if (wrap) {
+    document.body.insertBefore(aside, wrap);
     wrap.classList.add('version-nav-hub-main');
+  } else {
+    document.body.insertBefore(aside, document.body.firstChild);
   }
 }
 
@@ -298,7 +258,11 @@ function bootVersionNav() {
   var zone = versionNavZone();
   var theme = (document.body && document.body.getAttribute('data-version-nav-theme')) || '';
 
-  if (theme === 'hub' || zone === 'prototype-index' || (zone === 'demo' && /\/index\.html/.test(location.pathname))) {
+  if (theme === 'hub' || (zone === 'demo' && /\/index\.html/.test(location.pathname))) {
+    renderVersionNavHub(activeId);
+    return;
+  }
+  if (zone === 'prototype-index' || (zone === 'unknown' && /\/02-Prototype\/index\.html/.test(location.pathname))) {
     renderVersionNavHub(activeId);
     return;
   }
