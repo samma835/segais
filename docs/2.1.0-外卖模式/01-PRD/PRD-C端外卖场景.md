@@ -181,8 +181,8 @@ flowchart TB
 ```mermaid
 flowchart TB
   arrive[车辆到站回调] --> mark[订单 status=pending_pickup 写入 arrivedAt]
-  mark --> call[立即外呼 recipientPhone]
-  call --> log[记录 calledAt；失败不阻断取货]
+  mark --> outbound[立即外呼 recipientPhone]
+  outbound --> callLog[记录 calledAt；失败不阻断取货]
 ```
 
 ### 3.7 超时关闭
