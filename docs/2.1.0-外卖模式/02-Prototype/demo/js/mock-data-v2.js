@@ -328,8 +328,11 @@ function getV2StatusLabel(status) {
     completed: '已完成',
     cancelled: '已取消',
     timeout_closed: '超时关闭',
+    COMPLETED: '已完成',
+    CANCELLED: '已取消',
+    TIMEOUT_CLOSED: '超时关闭',
   };
-  return map[status] || status;
+  return map[status] || (typeof statusLabel === 'function' ? statusLabel(status) : '—');
 }
 
 function getPaymentStatusLabel(paymentStatus) {

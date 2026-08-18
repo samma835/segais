@@ -139,6 +139,78 @@
   color: #ad6800;
   line-height: 1.45;
 }
+.yuefan-addr-pick-name {
+  font-weight: 600;
+  font-size: 14px;
+  margin-bottom: 4px;
+}
+.door-user-link-wrap {
+  text-align: center;
+  margin-top: 12px;
+}
+.door-user-link-bottom {
+  margin-top: 20px;
+  padding-bottom: 8px;
+}
+.door-user-link {
+  font-size: 13px;
+  color: var(--mint);
+  text-decoration: none;
+}
+.rider-cancel-bar {
+  margin-top: 16px;
+}
+.rider-load-helper-links {
+  margin-top: 14px;
+  text-align: center;
+}
+.rider-helper-line {
+  font-size: 13px;
+  color: var(--sub);
+  line-height: 1.8;
+  margin: 0;
+}
+.door-text-link {
+  color: var(--mint);
+  text-decoration: none;
+  font-weight: 500;
+}
+.door-text-link:active {
+  opacity: 0.75;
+}
+.door-depart-success {
+  text-align: center;
+}
+.door-depart-order-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 12px 0 4px;
+  font-size: 13px;
+}
+.door-depart-order-label {
+  color: var(--sub);
+}
+.door-depart-hint {
+  margin: 16px 0 0;
+  padding: 12px 14px;
+  background: #fff7e6;
+  border-radius: 8px;
+  text-align: left;
+}
+.door-depart-hint .rider-helper-line {
+  text-align: left;
+}
+.rider-cs-line {
+  text-align: center;
+  font-size: 12px;
+  color: var(--sub);
+  margin-top: 8px;
+}
+.rider-cs-line a {
+  color: var(--mint);
+}
 #door-pickup-notice .detail-notice-open-text,
 #door-pickup-notice .detail-notice-tip {
   text-align: left;
@@ -170,6 +242,82 @@
 }
 .takeout-early-pickup-link:active { color: #666; }
 .door-delivering-nav .nav-title { font-size: 16px; }
+.door-delivering-hero { padding-bottom: 8px; }
+.door-delivering-intro-wrap {
+  padding: 0 16px 24px;
+}
+.door-delivering-intro-card {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 14px;
+  box-shadow: 0 2px 12px rgba(26, 43, 60, 0.06);
+}
+.door-delivering-intro-head {
+  margin-bottom: 12px;
+}
+.door-delivering-intro-tag {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--mint-light);
+  color: #1a8f72;
+  font-size: 12px;
+  font-weight: 600;
+}
+.door-delivering-intro-desc {
+  margin: 10px 0 0;
+  font-size: 13px;
+  line-height: 1.65;
+  color: #333;
+}
+.door-delivering-intro-section {
+  background: #fafafa;
+  border-radius: 10px;
+  padding: 12px;
+  margin-bottom: 10px;
+}
+.door-delivering-intro-section:last-child {
+  margin-bottom: 0;
+}
+.door-delivering-intro-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: #1a3a4a;
+  margin-bottom: 8px;
+}
+.door-delivering-flow {
+  padding: 0 !important;
+}
+.door-delivering-flow .flow-step {
+  padding: 8px 0;
+}
+.door-delivering-actions {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+}
+.door-pickup-opened-panel {
+  margin-top: 12px;
+}
+.door-pickup-pay-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  margin-bottom: 10px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 14px;
+}
+.door-pickup-pay-label {
+  color: var(--sub);
+}
+.door-pickup-pay-value {
+  font-weight: 700;
+  color: #1a8f72;
+}
 .door-guide-card { margin: 0 16px 12px; padding: 14px; background: #f6ffed; border: 1px solid #b7eb8f; border-radius: 12px; font-size: 13px; line-height: 1.65; color: #333; }
 .door-guide-card strong { display: block; margin-bottom: 6px; color: #1a3a4a; }
 .door-code-guide {

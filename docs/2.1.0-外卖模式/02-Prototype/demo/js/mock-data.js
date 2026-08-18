@@ -4,7 +4,8 @@ const MOCK = {
   communityMatchRadiusKm: 5,
   locationAvailable: true,
   userLocation: { lat: 30.2741, lng: 120.1551 },
-  doorAutoCloseSeconds: 60,
+  doorAutoCloseSeconds: 180,
+  customerServicePhone: '400-888-6688',
   operatorPhone: '400-888-6688',
   userPhone: '18321451454',
   communities: [
@@ -355,18 +356,28 @@ function maskPhone(phone) {
 }
 
 function statusLabel(status) {
+  if (typeof normalizeTakeoutOrderStatus === 'function') {
+    status = normalizeTakeoutOrderStatus(status);
+  }
+  if (typeof TAKEOUT_ORDER_STATUS_LABEL !== 'undefined' && TAKEOUT_ORDER_STATUS_LABEL[status]) {
+    return TAKEOUT_ORDER_STATUS_LABEL[status];
+  }
   const map = {
     pending_pay: '待支付',
     paying: '支付中',
-    pending_load: '待装货',
     pending_depart: '准备发车',
-    delivering: '配送中',
-    pending_pickup: '待取货',
+    in_progress: '进行中',
     completed: '已完成',
     cancelled: '已取消',
     timeout_closed: '超时关闭',
+    PENDING_LOAD: '待装货',
+    DELIVERING: '配送中',
+    PENDING_PICKUP: '待取货',
+    COMPLETED: '已完成',
+    CANCELLED: '已取消',
+    TIMEOUT_CLOSED: '超时关闭',
   };
-  return map[status] || status;
+  return map[status] || '—';
 }
 
 function billingLabel(type) {
@@ -383,7 +394,7 @@ const DEVICE_STATUS_LABEL = {
   under_recall: '召回中',
 };
 
-const ACTIVE_RENTAL_STATUSES = ['pending_pay', 'paying', 'pending_load', 'pending_depart', 'delivering', 'pending_pickup'];
+const ACTIVE_RENTAL_STATUSES = ['pending_pay', 'paying', 'PENDING_LOAD', 'pending_depart', 'DELIVERING', 'PENDING_PICKUP'];
 const ACTIVE_WAVE_STATUSES = ['LOADING', 'DEPARTING', 'DEPARTED', 'RECALLING', 'RECALLED', 'BACKED'];
 
 function normalizeDeviceStatus(vehicle) {

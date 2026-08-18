@@ -1,4 +1,4 @@
-/** 本版本原型统一侧栏 · 2.1.0-外卖模式 */
+/** 本版本原型统一侧栏 · C端外卖场景-越凡逻辑-20260814 */
 
 function versionNavZone() {
   var path = window.location.pathname || '';
@@ -44,8 +44,8 @@ function resolveDemoNavActiveId(bodyId) {
     }
     if (bodyId === 'takeout-detail-load') {
       var status = params.get('status');
-      if (status === 'delivering') return 'takeout-detail-delivering';
-      if (status === 'pending_pickup') return 'takeout-detail-pickup';
+      if (status === 'DELIVERING') return 'takeout-detail-delivering';
+      if (status === 'PENDING_PICKUP') return 'takeout-detail-pickup';
     }
     if (bodyId === 'mine') {
       if (params.get('phone') === 'unbound') return 'mine-unbound';
@@ -54,7 +54,7 @@ function resolveDemoNavActiveId(bodyId) {
     if (bodyId === 'takeout-home' && params.get('community') === 'c5') {
       return 'takeout-home-no-service';
     }
-    if (bodyId === 'vehicle-load' && params.get('demoStatus') === 'delivering') {
+    if (bodyId === 'vehicle-load' && (params.get('demoStatus') === 'DELIVERING' || params.get('demoStatus') === 'delivering')) {
       return 'vehicle-load-delivering';
     }
     if (bodyId === 'takeout-address' || bodyId === 'takeout-address-edit') {
@@ -80,6 +80,7 @@ function detectVersionNavActiveId() {
     /* ignore */
   }
 
+  if (/\/admin\/C端外卖订单/.test(path)) return 'admin-c-takeout-orders';
   if (/\/admin\/C端用户/.test(path)) return 'admin-c-users';
   if (/\/admin\/C端订单/.test(path)) return 'admin-c-orders';
   if (/\/admin\/小区列表/.test(path)) return 'admin-communities';

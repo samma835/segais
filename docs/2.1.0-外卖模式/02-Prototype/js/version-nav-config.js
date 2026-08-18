@@ -1,7 +1,7 @@
 var VERSION_NAV_META = {
-  versionDir: '2.1.0-外卖模式',
+  versionDir: 'C端外卖场景-越凡逻辑-20260814',
   title: 'C端外卖·越凡逻辑',
-  badge: '2.1.0',
+  badge: '20260814',
 };
 
 /** href 均相对 02-Prototype/ 根目录 */
@@ -36,17 +36,17 @@ var VERSION_NAV_GROUPS = [
       { id: 'takeout-home', label: '我要取外卖', href: 'demo/takeout-home.html', icon: 'shopping-outlined' },
       { id: 'takeout-home-no-service', label: '外卖首页·无外卖服务', href: 'demo/takeout-home.html?community=c5', icon: 'stop-outlined' },
       { id: 'takeout-address', label: '地址管理', href: 'demo/takeout-address-list.html', icon: 'environment-outlined' },
-      { id: 'takeout-detail-delivering', label: '外卖详情·配送中', href: 'demo/takeout-detail.html?status=delivering', icon: 'car-outlined' },
-      { id: 'takeout-detail-pickup', label: '外卖详情·待取货', href: 'demo/takeout-detail.html?status=pending_pickup', icon: 'bell-outlined' },
+      { id: 'takeout-detail-delivering', label: '外卖详情·配送中', href: 'demo/takeout-detail.html?status=DELIVERING', icon: 'car-outlined' },
+      { id: 'takeout-detail-pickup', label: '外卖详情·待取货', href: 'demo/takeout-detail.html?status=PENDING_PICKUP', icon: 'bell-outlined' },
       { id: 'vehicle-load', label: '扫码·装货', href: 'demo/vehicle-load.html?sn=YF001', icon: 'scan-outlined' },
-      { id: 'vehicle-load-delivering', label: '扫码·配送中', href: 'demo/vehicle-load.html?sn=YF001&demoStatus=delivering', icon: 'car-outlined' },
+      { id: 'vehicle-load-delivering', label: '扫码·配送中', href: 'demo/vehicle-load.html?sn=YF001&demoStatus=DELIVERING', icon: 'car-outlined' },
       { id: 'vehicle-pickup', label: '扫码·取货', href: 'demo/vehicle-pickup.html?sn=YF001', icon: 'scan-outlined' },
     ],
   },
   {
     title: 'Demo 操作',
     items: [
-      { id: 'demo-sim-arrive', label: '模拟到站', href: 'demo/takeout-detail.html?status=delivering&demoAction=arrive', icon: 'flag-outlined' },
+      { id: 'demo-sim-arrive', label: '模拟到站', href: 'demo/takeout-detail.html?status=DELIVERING&demoAction=arrive', icon: 'flag-outlined' },
     ],
   },
   {
@@ -66,7 +66,8 @@ var VERSION_NAV_GROUPS = [
     title: '管理后台',
     items: [
       { id: 'admin-c-users', label: 'C端用户管理', href: 'admin/C端用户.html', icon: 'team-outlined' },
-      { id: 'admin-c-orders', label: 'C端订单列表', href: 'admin/C端订单.html', icon: 'file-text-outlined' },
+      { id: 'admin-c-takeout-orders', label: 'C端外卖订单', href: 'admin/C端外卖订单.html', icon: 'shopping-outlined' },
+      { id: 'admin-c-orders', label: 'C端租赁订单', href: 'admin/C端订单.html', icon: 'file-text-outlined' },
       { id: 'admin-communities', label: '小区列表·Banner', href: 'admin/小区列表.html', icon: 'home-outlined' },
       { id: 'admin-devices', label: '设备列表·模式设置', href: 'admin/设备列表.html', icon: 'database-outlined' },
     ],

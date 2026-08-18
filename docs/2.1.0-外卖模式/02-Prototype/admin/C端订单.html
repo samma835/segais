@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>C 端订单 - 无人车管理平台</title>
+<title>C 端租赁订单 - 无人车管理平台</title>
 <link rel="stylesheet" href="https://unpkg.com/element-ui@2.15.13/lib/theme-chalk/index.css">
 <link rel="stylesheet" href="../css/version-nav-admin.css">
 <script src="https://code.iconify.design/iconify-icon/1.0.8/iconify-icon.min.js"></script>
@@ -57,8 +57,8 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue"
   <div class="main" v-show="!detailVisible">
     <div class="pg-hdr">
       <div>
-        <div class="pg-title">C 端订单</div>
-        <div class="pg-sub">统一查看外卖、快递与用户租赁订单；与 B 端包裹运单工作台数据可关联，本页以 C 端视角聚合</div>
+        <div class="pg-title">C 端租赁订单</div>
+        <div class="pg-sub">查看用户租赁订单；外卖订单请至「C 端外卖订单」菜单</div>
       </div>
       <div>
         <el-button size="small" @click="refresh"><iconify-icon icon="ant-design:reload-outlined"></iconify-icon> 刷新</el-button>
@@ -67,8 +67,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue"
     </div>
 
     <div class="tip-bar">
-      <strong>说明：</strong>列表数据与 C 端 Demo 共用 <code>localStorage</code>（用户在小程序下单后会出现在此列表）；同时内置全状态示例订单供评审。
-      <strong>订单模式</strong>用于区分外卖订单（<code>businessType=takeout</code>）、快递订单（<code>businessType=express</code>）与用户租赁订单（其余 C 端租赁单）。
+      <strong>说明：</strong>本页仅展示用户租赁订单，不含外卖订单。列表数据与 C 端 Demo 共用 <code>localStorage</code>；同时内置全状态示例订单供评审。
     </div>
 
     <div class="stat-row">
@@ -95,12 +94,6 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue"
         <div style="display:flex;align-items:center;gap:6px">
           <label style="font-size:13px;color:#666;white-space:nowrap">订单号</label>
           <el-input v-model="filters.orderNo" placeholder="精确/模糊" size="small" clearable style="width:160px" @keyup.enter.native="cur=1"></el-input>
-        </div>
-        <div style="display:flex;align-items:center;gap:6px">
-          <label style="font-size:13px;color:#666">订单模式</label>
-          <el-select v-model="filters.orderMode" placeholder="全部" size="small" clearable style="width:130px">
-            <el-option v-for="(meta,key) in orderModeMap" :key="key" :label="meta.label" :value="key"></el-option>
-          </el-select>
         </div>
         <div style="display:flex;align-items:center;gap:6px">
           <label style="font-size:13px;color:#666">服务小区</label>
@@ -130,11 +123,6 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue"
         <el-table-column type="index" width="48" label="序"></el-table-column>
         <el-table-column prop="orderNo" label="订单号" min-width="150">
           <template slot-scope="{row}"><span class="mono">{{ row.orderNo }}</span></template>
-        </el-table-column>
-        <el-table-column label="订单模式" width="108" align="center">
-          <template slot-scope="{row}">
-            <el-tag :type="row.orderModeTagType" size="small">{{ row.orderModeLabel }}</el-tag>
-          </template>
         </el-table-column>
         <el-table-column label="状态" width="96" align="center">
           <template slot-scope="{row}">
@@ -177,14 +165,12 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue"
         <div class="detail-block-title">订单信息</div>
         <div class="detail-kv-grid">
           <div class="detail-kv-item"><span class="k">订单号</span><span class="v mono">{{ current.orderNo }}</span></div>
-          <div class="detail-kv-item" v-if="current.orderMode === 'takeout'"><span class="k">下单人手机号</span><span class="v">{{ maskPhone(current.userPhone) || '—' }}</span></div>
-          <div class="detail-kv-item" v-if="current.orderMode === 'takeout'"><span class="k">下单时间</span><span class="v">{{ formatTime(current.createdAt) }}</span></div>
-          <div class="detail-kv-item"><span class="k">计费方式</span><span class="v">{{ current.billingLabel }}</span></div>
+          <div class="detail-kv-item"><span class="k">订单状态</span><span class="v">{{ current.statusMeta ? current.statusMeta.label : '—' }}</span></div>
           <div class="detail-kv-item"><span class="k">实付金额</span><span class="v">¥{{ Number(current.displayAmount != null ? current.displayAmount : current.amount).toFixed(2) }}</span></div>
+          <div class="detail-kv-item"><span class="k">下单时间</span><span class="v">{{ formatTime(current.createdAt) }}</span></div>
+          <div class="detail-kv-item"><span class="k">计费方式</span><span class="v">{{ current.billingLabel }}</span></div>
           <div class="detail-kv-item"><span class="k">物品类型</span><span class="v">{{ current.itemTypeLabel }}</span></div>
           <div class="detail-kv-item"><span class="k">车辆</span><span class="v">{{ current.vehicleName || '—' }}</span></div>
-          <div class="detail-kv-item"><span class="k">运营模式</span><span class="v">{{ current.orderModeLabel }}</span></div>
-          <div class="detail-kv-item" v-if="current.openCode && current.orderMode === 'takeout'"><span class="k">开门码</span><span class="v mono" style="font-size:16px;font-weight:600;color:#1677ff;letter-spacing:2px">{{ current.openCode }}</span></div>
           <div class="detail-kv-item" v-if="current.waveNo"><span class="k">波次号</span><span class="v mono">{{ current.waveNo }}</span></div>
           <div class="detail-kv-item" v-if="current.thirdPartyWaveNo"><span class="k">三方波次号</span><span class="v mono">{{ current.thirdPartyWaveNo }}</span></div>
           <div class="detail-kv-item" v-if="current.parcelNo"><span class="k">运单号</span><span class="v mono">{{ current.parcelNo }}</span></div>
@@ -227,7 +213,8 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue"
         <div class="detail-block-title">用户信息</div>
         <div class="detail-kv-grid">
           <div class="detail-kv-item"><span class="k">用户编号</span><span class="v mono">{{ current.userId }}</span></div>
-          <div class="detail-kv-item"><span class="k">绑定手机</span><span class="v">{{ current.userPhone || '—' }}</span></div>
+          <div class="detail-kv-item"><span class="k">用户昵称</span><span class="v">{{ current.userNickname || '—' }}</span></div>
+          <div class="detail-kv-item"><span class="k">绑定手机</span><span class="v">{{ maskPhone(current.userPhone) || '—' }}</span></div>
         </div>
       </div>
 
@@ -249,10 +236,11 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue"
 
 <script src="https://unpkg.com/vue@2.7.14/dist/vue.min.js"></script>
 <script src="https://unpkg.com/element-ui@2.15.13/lib/index.js"></script>
-<script src="../demo/js/mock-data.js?v=20260807"></script>
-<script src="../demo/js/storage.js?v=20260807"></script>
-<script src="../../../2.0.7-C端途径点/02-Prototype/demo/js/mock-data-v2.js"></script>
-<script src="../../../2.0.7-C端途径点/02-Prototype/demo/js/storage-v2.js"></script>
+  <script src="../demo/js/mock-data.js?v=20260807"></script>
+  <script src="../demo/js/order-rules.js?v=20260807"></script>
+  <script src="../demo/js/storage.js?v=20260807"></script>
+<script src="../../../C端二期-途径点-20260630/02-Prototype/demo/js/mock-data-v2.js"></script>
+<script src="../../../C端二期-途径点-20260630/02-Prototype/demo/js/storage-v2.js"></script>
 <script src="js/admin-c-orders.js?v=20260807"></script>
 <script>
 new Vue({
@@ -260,7 +248,7 @@ new Vue({
   data: function () {
     return {
       allOrders: [],
-      filters: { orderNo: '', orderMode: '', communityId: '', status: '', dateRange: null },
+      filters: { orderNo: '', communityId: '', status: '', dateRange: null },
       cur: 1,
       pageSize: 10,
       detailVisible: false,
@@ -268,7 +256,6 @@ new Vue({
       detailStops: [],
       timeline: [],
       statusMap: ADMIN_RENTAL_STATUS_FILTER_MAP,
-      orderModeMap: ADMIN_ORDER_MODE_FILTER_MAP,
       communities: MOCK.communities.filter(function (c) { return c.enabled; }),
     };
   },
@@ -277,7 +264,6 @@ new Vue({
       var self = this;
       return this.allOrders.filter(function (o) {
         if (self.filters.orderNo && o.orderNo.indexOf(self.filters.orderNo.trim()) === -1) return false;
-        if (self.filters.orderMode && o.orderMode !== self.filters.orderMode) return false;
         if (self.filters.communityId && o.communityId !== self.filters.communityId) return false;
         if (self.filters.status && o.normalizedStatus !== self.filters.status) return false;
         if (self.filters.dateRange && self.filters.dateRange.length === 2) {
@@ -300,7 +286,7 @@ new Vue({
       var todayDone = 0;
       var todayAmount = 0;
       this.allOrders.forEach(function (o) {
-        if (o.status === 'completed' && o.completedAt) {
+        if (o.status === 'COMPLETED' && o.completedAt) {
           var cd = new Date(o.completedAt);
           if (cd >= today) {
             todayDone += 1;
@@ -323,11 +309,11 @@ new Vue({
   },
   methods: {
     refresh: function () {
-      this.allOrders = getAdminCOrders();
+      this.allOrders = getAdminRentalOrders();
       this.$message.success('已刷新，共 ' + this.allOrders.length + ' 条');
     },
     resetSearch: function () {
-      this.filters = { orderNo: '', orderMode: '', communityId: '', status: '', dateRange: null };
+      this.filters = { orderNo: '', communityId: '', status: '', dateRange: null };
       this.cur = 1;
     },
     formatTime: adminFormatTime,
@@ -358,7 +344,7 @@ new Vue({
       this.timeline = [];
     },
     openDemo: function () {
-      window.open('../demo/orders.html', '_blank');
+      window.open('../demo/orders.html?biz=rental', '_blank');
     },
   },
   mounted: function () {

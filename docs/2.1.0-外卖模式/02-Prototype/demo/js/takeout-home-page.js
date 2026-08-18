@@ -152,6 +152,15 @@ function initTakeoutHomePage() {
   }
 
   renderTakeoutHomeBanner(community.id);
+
+  var tierRoot = document.getElementById('demo-price-tier-root');
+  if (tierRoot && typeof buildDemoPriceTierSwitcherHtml === 'function') {
+    tierRoot.innerHTML = buildDemoPriceTierSwitcherHtml();
+    bindDemoPriceTierSwitcher(function () {
+      renderTakeoutYuefanCard(community.id);
+    });
+  }
+
   renderTakeoutYuefanCard(community.id);
 
   var tipEl = document.getElementById('takeout-tip');

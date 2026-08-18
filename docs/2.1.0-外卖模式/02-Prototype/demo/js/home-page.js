@@ -83,6 +83,7 @@ function getFloatOrderHref(order) {
 }
 
 function getFloatStatusText(order) {
+  if (typeof orderDisplayStatusLabel === 'function') return orderDisplayStatusLabel(order);
   if (order.businessType === 'takeout') {
     var text = takeoutListStatusLabel(order.status);
     var sub = takeoutSubStatusLabel(order.status);
@@ -92,7 +93,7 @@ function getFloatStatusText(order) {
   if (order.orderVersion === 2 && typeof getV2StatusLabel === 'function') {
     return getV2StatusLabel(order.status);
   }
-  return typeof statusLabel === 'function' ? statusLabel(order.status) : order.status;
+  return typeof statusLabel === 'function' ? statusLabel(order.status) : '—';
 }
 
 function renderOngoingOrderFloat() {

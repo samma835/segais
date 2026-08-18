@@ -21,24 +21,28 @@
   <div class="wrap">
     <h1>C 端外卖场景 · 越凡逻辑</h1>
     <p class="sub">
-      版本 <code>2.1.0-外卖模式</code> ·
+      版本 <code>C端外卖场景-越凡逻辑-20260814</code> ·
       <a href="../01-PRD/PRD-C端外卖场景.md">PRD</a> ·
-      <a href="../04-Test/测试用例-C端外卖场景.md">测试用例</a>
+      <a href="../01-PRD/接口契约-C端外卖场景.md">接口契约</a> ·
+      <a href="../04-Test/测试用例-C端外卖场景.md">测试用例</a> ·
+      <a href="../01-PRD/研发移交映射.md">研发移交映射</a> ·
+      <a href="../../index.html">返回全库导航</a>
     </p>
     <div class="section-title">推荐审核路径</div>
     <div class="grid">
       <a class="card" href="demo/home.html?seed=1"><h3>1. 首页 · 双入口</h3><p>我要取外卖 / 我要租车</p><span class="tag">起点</span></a>
       <a class="card" href="demo/takeout-home.html"><h3>2. 外卖首页</h3><p>未绑地址引导 / 已绑配送码文案</p></a>
       <a class="card" href="demo/takeout-address-list.html"><h3>3. 地址管理</h3><p>多地址、默认地址、保存二次确认</p></a>
-      <a class="card" href="demo/vehicle-load.html?sn=YF001"><h3>4. 骑手扫码装货</h3><p>手机尾号匹配 → 开门发车 → 生成订单</p></a>
-      <a class="card" href="demo/takeout-detail.html?status=delivering"><h3>5. 订单详情 · 配送中</h3><p>骑手发车后用户可见</p></a>
-      <a class="card" href="demo/takeout-detail.html?status=pending_pickup"><h3>6. 订单详情 · 待取货</h3><p>支付后开门取货</p></a>
+      <a class="card" href="demo/vehicle-load.html?sn=YF001"><h3>4. 骑手扫码装货</h3><p>输码建单 PENDING_LOAD → 3 分钟关门发车</p></a>
+      <a class="card" href="demo/takeout-detail.html?status=DELIVERING"><h3>5. 订单详情 · 配送中</h3><p>无提前取出</p></a>
+      <a class="card" href="demo/takeout-detail.html?status=PENDING_PICKUP"><h3>6. 订单详情 · 待取货</h3><p>须输入开门码 → 支付/确认 → 开门</p></a>
       <a class="card" href="demo/vehicle-pickup.html?sn=YF001"><h3>7. 扫码取货</h3><p>输码 → 支付（含 0 元）→ 开门</p></a>
-      <a class="card" href="demo/orders.html"><h3>8. 订单 Tab</h3><p>全部 / 外卖</p></a>
-      <a class="card" href="admin/C端用户.html"><h3>9. 后台 · C 端用户</h3><p>用户列表与下单记录</p></a>
-      <a class="card" href="admin/C端订单.html"><h3>10. 后台 · C 端订单</h3></a>
-      <a class="card" href="admin/小区列表.html"><h3>11. 后台 · 小区列表</h3><p>租赁/外卖首页 Banner 配置</p></a>
-      <a class="card" href="admin/设备列表.html"><h3>12. 后台 · 模式设置</h3><p>外卖单价（含 0 元）+ 服务时段</p></a>
+      <a class="card" href="demo/orders.html"><h3>8. 我的订单</h3><p>顶部 Tab 筛选外卖 / 租赁</p></a>
+      <a class="card" href="admin/C端用户.html"><h3>9. 后台 · C 端用户</h3><p>下单记录双 Tab</p></a>
+      <a class="card" href="admin/C端外卖订单.html"><h3>10. 后台 · C 端外卖订单</h3><p>外卖履约、收货信息、外卖员</p></a>
+      <a class="card" href="admin/C端订单.html"><h3>11. 后台 · C 端租赁订单</h3><p>租赁/快递订单</p></a>
+      <a class="card" href="admin/小区列表.html"><h3>12. 后台 · 小区列表</h3><p>租赁/外卖首页 Banner 配置</p></a>
+      <a class="card" href="admin/设备列表.html"><h3>13. 后台 · 模式设置</h3><p>外卖单价（含 0 元）+ 服务时段</p></a>
     </div>
   </div>
   <script src="js/version-nav-config.js"></script>

@@ -1,28 +1,28 @@
 /** 运营后台 · C 端订单（外卖 / 快递 / 用户租赁）Demo 数据 */
 var ADMIN_RENTAL_LEGACY_STATUS_ALIASES = {
-  pending_load: 'in_progress',
+  PENDING_LOAD: 'in_progress',
   pending_depart: 'in_progress',
-  delivering: 'in_progress',
-  pending_pickup: 'in_progress',
+  DELIVERING: 'in_progress',
+  PENDING_PICKUP: 'in_progress',
 };
 
 var ADMIN_RENTAL_STATUS_MAP = {
   pending_pay: { label: '待支付', type: 'info' },
   paying: { label: '支付中', type: 'info' },
   in_progress: { label: '进行中', type: '' },
-  completed: { label: '已完成', type: 'info' },
-  cancelled: { label: '已取消', type: 'info' },
-  timeout_closed: { label: '超时关闭', type: 'danger' },
+  COMPLETED: { label: '已完成', type: 'info' },
+  CANCELLED: { label: '已取消', type: 'info' },
+  TIMEOUT_CLOSED: { label: '超时关闭', type: 'danger' },
 };
 
 var ADMIN_TAKEOUT_STATUS_MAP = {
   pending_pay: { label: '待支付', type: 'info' },
-  pending_load: { label: '待装货', type: 'warning' },
-  delivering: { label: '配送中', type: '' },
-  pending_pickup: { label: '待取货', type: 'warning' },
-  completed: { label: '已完成', type: 'info' },
-  cancelled: { label: '已取消', type: 'info' },
-  timeout_closed: { label: '超时关闭', type: 'danger' },
+  PENDING_LOAD: { label: '待装货', type: 'warning' },
+  DELIVERING: { label: '配送中', type: '' },
+  PENDING_PICKUP: { label: '待取货', type: 'warning' },
+  COMPLETED: { label: '已完成', type: 'info' },
+  CANCELLED: { label: '已取消', type: 'info' },
+  TIMEOUT_CLOSED: { label: '超时关闭', type: 'danger' },
 };
 
 /** 筛选项（租赁主态；外卖细态在列表直接展示） */
@@ -30,9 +30,19 @@ var ADMIN_RENTAL_STATUS_FILTER_MAP = {
   pending_pay: ADMIN_RENTAL_STATUS_MAP.pending_pay,
   paying: ADMIN_RENTAL_STATUS_MAP.paying,
   in_progress: ADMIN_RENTAL_STATUS_MAP.in_progress,
-  completed: ADMIN_RENTAL_STATUS_MAP.completed,
-  cancelled: ADMIN_RENTAL_STATUS_MAP.cancelled,
-  timeout_closed: ADMIN_RENTAL_STATUS_MAP.timeout_closed,
+  COMPLETED: ADMIN_RENTAL_STATUS_MAP.COMPLETED,
+  CANCELLED: ADMIN_RENTAL_STATUS_MAP.CANCELLED,
+  TIMEOUT_CLOSED: ADMIN_RENTAL_STATUS_MAP.TIMEOUT_CLOSED,
+};
+
+/** 外卖订单状态筛选项 */
+var ADMIN_TAKEOUT_STATUS_FILTER_MAP = {
+  PENDING_LOAD: ADMIN_TAKEOUT_STATUS_MAP.PENDING_LOAD,
+  DELIVERING: ADMIN_TAKEOUT_STATUS_MAP.DELIVERING,
+  PENDING_PICKUP: ADMIN_TAKEOUT_STATUS_MAP.PENDING_PICKUP,
+  COMPLETED: ADMIN_TAKEOUT_STATUS_MAP.COMPLETED,
+  CANCELLED: ADMIN_TAKEOUT_STATUS_MAP.CANCELLED,
+  TIMEOUT_CLOSED: ADMIN_TAKEOUT_STATUS_MAP.TIMEOUT_CLOSED,
 };
 
 var ADMIN_ORDER_MODE_FILTER_MAP = {
@@ -41,16 +51,18 @@ var ADMIN_ORDER_MODE_FILTER_MAP = {
   rental: { label: '用户租赁', tagType: 'success' },
 };
 
+var ADMIN_TAKEOUT_ONGOING_STATUSES = ['PENDING_LOAD', 'DELIVERING', 'PENDING_PICKUP'];
+
 var ADMIN_ONGOING_STATUSES = [
   'pending_pay', 'paying', 'in_progress',
-  'pending_load', 'delivering', 'pending_pickup',
+  'PENDING_LOAD', 'DELIVERING', 'PENDING_PICKUP',
 ];
 
 var ADMIN_STOP_STATUS_MAP = {
   pending: { label: '待前往', type: 'info' },
   in_transit: { label: '前往中', type: '' },
   waiting: { label: '已到达', type: 'warning' },
-  completed: { label: '已完成', type: 'success' },
+  COMPLETED: { label: '已完成', type: 'success' },
 };
 
 var ADMIN_STOP_ROLE_MAP = {
@@ -111,14 +123,31 @@ function resolveAdminOrderStatus(status) {
 }
 
 function resolveAdminOrderStatusMeta(order) {
-  if (order.businessType === 'takeout') {
-    return ADMIN_TAKEOUT_STATUS_MAP[order.status] || { label: order.status, type: 'info' };
+  var isTakeout = order.businessType === 'takeout' || order.orderMode === 'takeout';
+  if (isTakeout) {
+    var st = typeof normalizeTakeoutOrderStatus === 'function'
+      ? normalizeTakeoutOrderStatus(order.status)
+      : order.status;
+    if (ADMIN_TAKEOUT_STATUS_MAP[st]) return ADMIN_TAKEOUT_STATUS_MAP[st];
+    if (typeof takeoutStatusDisplayLabel === 'function') {
+      return { label: takeoutStatusDisplayLabel(st), type: 'info' };
+    }
+    return { label: '—', type: 'info' };
   }
-  return ADMIN_RENTAL_STATUS_MAP[resolveAdminOrderStatus(order.status)] || { label: order.status, type: 'info' };
+  return ADMIN_RENTAL_STATUS_MAP[resolveAdminOrderStatus(order.status)] || {
+    label: typeof statusLabel === 'function' ? statusLabel(order.status) : '—',
+    type: 'info',
+  };
 }
 
 function enrichAdminOrder(o) {
   var order = Object.assign({}, o);
+  if (order.businessType === 'takeout' || order.orderMode === 'takeout') {
+    order.businessType = order.businessType || 'takeout';
+    if (order.status && typeof normalizeTakeoutOrderStatus === 'function') {
+      order.status = normalizeTakeoutOrderStatus(order.status);
+    }
+  }
   var modeMeta = resolveAdminOrderMode(order);
   if (!order.payNo && order.payTransactionId) order.payNo = order.payTransactionId;
   if (!order.refundNo && order.refundTransactionId) order.refundNo = order.refundTransactionId;
@@ -148,7 +177,7 @@ function enrichAdminOrder(o) {
       : (o.billingType === 'per_stop' ? '按停靠点' : adminBillingLabel(o.billingType)),
     statusMeta: resolveAdminOrderStatusMeta(order),
     normalizedStatus: order.businessType === 'takeout'
-      ? (ADMIN_RENTAL_LEGACY_STATUS_ALIASES[order.status] || order.status)
+      ? order.status
       : resolveAdminOrderStatus(order.status),
     userNickname: o.userNickname || '微信用户',
     userPhone: o.userPhone || (typeof MOCK !== 'undefined' ? MOCK.userPhone : ''),
@@ -160,9 +189,9 @@ function enrichAdminOrder(o) {
 }
 
 function mapLegacyStopStatus(orderStatus) {
-  if (orderStatus === 'completed') return 'completed';
-  if (orderStatus === 'pending_pickup') return 'waiting';
-  if (orderStatus === 'delivering') return 'in_transit';
+  if (orderStatus === 'COMPLETED') return 'COMPLETED';
+  if (orderStatus === 'PENDING_PICKUP') return 'waiting';
+  if (orderStatus === 'DELIVERING') return 'in_transit';
   return 'pending';
 }
 
@@ -170,7 +199,10 @@ function normalizeAdminStopRow(s, idx) {
   var copy = Object.assign({}, s);
   var st = copy.status || 'pending';
   copy.status = st;
-  copy.statusMeta = ADMIN_STOP_STATUS_MAP[st] || { label: st, type: 'info' };
+  copy.statusMeta = ADMIN_STOP_STATUS_MAP[st] || {
+    label: typeof statusLabel === 'function' ? statusLabel(st) : '—',
+    type: 'info',
+  };
   copy.roleLabel = ADMIN_STOP_ROLE_MAP[copy.role] || ('第' + (copy.sequence || (idx + 1)) + '站');
   if (!copy.sequence) copy.sequence = idx + 1;
   return copy;
@@ -242,13 +274,17 @@ function getAdminCOrderSeedOrders() {
       vehicleSn: 'YF001',
       vehicleName: '越凡-YF001',
       addressText: '阳光花园 3栋1单元1202',
+      recipientName: '演示用户',
+      recipientPhone: '18321451454',
+      userPhone: '18321451454',
+      userNickname: '闪电的领航员',
+      riderPhone: '13800138000',
       amount: 3.5,
-      status: 'pending_load',
-      openCode: '5826',
+      amountFen: 350,
+      status: 'PENDING_LOAD',
+      openCode: '1454',
       createdAt: new Date(now - 900000).toISOString(),
-      paidAt: new Date(now - 880000).toISOString(),
-      payNo: '42000019062024123456001',
-      payStatus: 'success',
+      payStatus: 'unpaid',
     },
     {
       orderNo: 'TO20260806002',
@@ -259,12 +295,20 @@ function getAdminCOrderSeedOrders() {
       vehicleName: '越凡-YF001',
       addressText: '阳光花园 5栋1单元502',
       amount: 3.5,
-      status: 'delivering',
+      amountFen: 350,
+      status: 'DELIVERING',
       openCode: '7391',
+      recipientName: '演示用户',
+      recipientPhone: '18321451454',
+      userPhone: '18321451454',
+      userNickname: '闪电的领航员',
+      riderPhone: '13800138000',
+      riderLoadAt: new Date(now - 2050000).toISOString(),
       createdAt: new Date(now - 2400000).toISOString(),
-      paidAt: new Date(now - 2350000).toISOString(),
       departedAt: new Date(now - 2000000).toISOString(),
-      payStatus: 'success',
+      payStatus: 'unpaid',
+      loadClosePhotoUrl: 'https://picsum.photos/seed/admin-load/400/300',
+      loadClosePhotoAt: new Date(now - 2000000).toISOString(),
       operationLogs: [
         {
           event: '装货开门',
@@ -374,7 +418,7 @@ function getAdminCOrderSeedOrders() {
       itemType: 'takeout',
       billingType: 'per_use',
       amount: 1,
-      status: 'completed',
+      status: 'COMPLETED',
       createdAt: new Date(now - 86400000).toISOString(),
       paidAt: new Date(now - 86300000).toISOString(),
       completedAt: new Date(now - 82800000).toISOString(),
@@ -389,7 +433,7 @@ function getAdminCOrderSeedOrders() {
       itemType: 'medicine',
       billingType: 'per_use',
       amount: 1,
-      status: 'cancelled',
+      status: 'CANCELLED',
       createdAt: new Date(now - 172800000).toISOString(),
       paidAt: new Date(now - 172700000).toISOString(),
       payNo: '42000019062024129876543210',
@@ -409,7 +453,7 @@ function getAdminCOrderSeedOrders() {
       itemType: 'fresh',
       billingType: 'per_use',
       amount: 1,
-      status: 'timeout_closed',
+      status: 'TIMEOUT_CLOSED',
       createdAt: new Date(now - 259200000).toISOString(),
       paidAt: new Date(now - 259100000).toISOString(),
     },
@@ -461,6 +505,32 @@ function getAdminCOrders() {
   });
 }
 
+function getAdminTakeoutOrders() {
+  return getAdminCOrders().filter(function (o) {
+    return o.businessType === 'takeout' || o.orderMode === 'takeout';
+  });
+}
+
+function getAdminNonTakeoutOrders() {
+  return getAdminCOrders().filter(function (o) {
+    return o.businessType !== 'takeout' && o.orderMode !== 'takeout';
+  });
+}
+
+/** 后台 C 端租赁订单页：不含外卖、不含 B 端快递 */
+function getAdminRentalOrders() {
+  return getAdminCOrders().filter(function (o) {
+    var mode = o.orderMode || resolveAdminOrderModeKey(o);
+    return mode === 'rental';
+  });
+}
+
+function adminOrderDetailHref(order) {
+  var isTakeout = order && (order.businessType === 'takeout' || order.orderMode === 'takeout');
+  var page = isTakeout ? 'C端外卖订单.html' : 'C端订单.html';
+  return page + '?orderNo=' + encodeURIComponent(order.orderNo);
+}
+
 /** @deprecated 兼容旧引用 */
 function getAdminRentalOrders() {
   return getAdminCOrders();
@@ -492,10 +562,10 @@ function buildAdminOrderTimeline(o) {
   } else if (!isV2 && mode === 'rental' && (o.departedAt || o.leftDepotAt)) {
     rows.push({ event: '车辆离站', at: o.leftDepotAt || o.departedAt, remark: '车辆离开发车点' });
   }
-  if (mode === 'takeout' && (o.status === 'pending_pickup' || o.arrivedAt)) {
+  if (mode === 'takeout' && (o.status === 'PENDING_PICKUP' || o.arrivedAt)) {
     rows.push({ event: '车辆到站', at: o.arrivedAt || o.departedAt, remark: '等待用户取货' });
   }
-  if (!isV2 && mode === 'rental' && (o.status === 'pending_pickup' || o.status === 'completed')) {
+  if (!isV2 && mode === 'rental' && (o.status === 'PENDING_PICKUP' || o.status === 'COMPLETED')) {
     rows.push({ event: '送达门口', at: o.arrivedAt || o.departedAt, remark: '车辆到达送达点' });
   }
   if (o.completedAt) {
@@ -512,7 +582,7 @@ function buildAdminOrderTimeline(o) {
     rows.push({ event: '发起退款', at: o.cancelledAt || o.refundedAt, remark: 'refundStatus=' + o.refundStatus });
   }
   if (o.refundedAt) rows.push({ event: '退款成功', at: o.refundedAt, remark: getOrderRefundNo(o) || o.refundTransactionId || '' });
-  if (o.status === 'timeout_closed') {
+  if (o.status === 'TIMEOUT_CLOSED') {
     rows.push({ event: '超时关闭', at: o.closedAt || o.createdAt, remark: o.closeReason || '系统自动关闭，车辆释放' });
   }
   return rows;
@@ -523,10 +593,10 @@ function buildAdminTakeoutTimeline(o) {
   var rows = [{
     event: '创建订单',
     at: o.createdAt,
-    operator: userOperator,
-    remark: '用户提交外卖配送单',
+    operator: o.riderPhone ? adminMaskPhone(o.riderPhone) : '—',
+    remark: '骑手输码匹配成功，订单待装货',
   }];
-  if (o.paidAt) {
+  if (o.paidAt && o.payStatus === 'success') {
     rows.push({
       event: '支付成功',
       at: o.paidAt,
@@ -567,12 +637,12 @@ function buildAdminTakeoutTimeline(o) {
       doorEvents['装货关门发车'] = true;
     }
   }
-  if ((o.status === 'pending_pickup' || o.arrivedAt) && !doorEvents['提前取出']) {
+  if ((o.status === 'PENDING_PICKUP' || o.arrivedAt) && !doorEvents['车辆到站']) {
     rows.push({
-      event: o.earlyPickup ? '提前取出' : '车辆到站',
+      event: '车辆到站',
       at: o.arrivedAt || o.departedAt,
-      operator: o.earlyPickup ? userOperator : '系统',
-      remark: o.earlyPickup ? '配送中提前取出，订单进入待取货' : '车辆到达送达点，等待用户取货',
+      operator: '系统',
+      remark: o.calledAt ? '车辆到达送达点；已外呼收货人' : '车辆到达送达点，等待用户取货',
     });
   }
   if (o.completedAt) {
@@ -591,7 +661,7 @@ function buildAdminTakeoutTimeline(o) {
       remark: o.paidAt ? '已触发自动退款' : '未支付取消',
     });
   }
-  if (o.status === 'timeout_closed') {
+  if (o.status === 'TIMEOUT_CLOSED') {
     rows.push({
       event: '超时关闭',
       at: o.closedAt || o.createdAt,
