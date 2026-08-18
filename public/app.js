@@ -164,21 +164,29 @@ async function loadMarkdown(item, requestId) {
   enhanceMarkdownTables(article);
   bindCommentSelection(article);
 
-  const diagrams = article.querySelectorAll(".mermaid");
-  if (diagrams.length > 0) {
-    for (const diagram of diagrams) {
-      try {
-        await mermaid.run({ nodes: [diagram] });
-      } catch (error) {
-        console.error("Mermaid render failed:", error);
-        diagram.classList.add("mermaid-error");
-        diagram.dataset.error = error.message || "Mermaid 渲染失败";
-      }
-    }
-  }
+  await renderMermaidDiagrams(article, requestId);
 
   if (isCurrentPreview(requestId)) {
     await loadCommentsForActiveItem();
+  }
+}
+
+async function renderMermaidDiagrams(root, requestId) {
+  const diagrams = Array.from(root.querySelectorAll(".mermaid"));
+  for (const diagram of diagrams) {
+    if (!isCurrentPreview(requestId)) {
+      return;
+    }
+
+    const source = diagram.textContent;
+    try {
+      await mermaid.run({ nodes: [diagram] });
+    } catch (error) {
+      console.error("Mermaid render failed:", error);
+      diagram.classList.add("mermaid-error");
+      diagram.dataset.error = error.message || "Mermaid 渲染失败";
+      diagram.textContent = source;
+    }
   }
 }
 

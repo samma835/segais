@@ -7,6 +7,7 @@
 - Mermaid 预览改用更稳定的 `pre.mermaid` 承载换行内容。
 - 修复 flowchart 中 `call` 节点 id 可能触发 Mermaid 解析失败的问题。
 - 单个 Mermaid 图渲染失败时不再导致整篇文档预览失败。
+- Mermaid 图局部渲染失败时会保留原始图表文本，便于继续查看和修正文档。
 
 ## v0.13.0 - 2026-08-12
 
