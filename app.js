@@ -712,6 +712,7 @@ async function renderMarkdownPdf({ body, relativePath, filePath }) {
   if (!chromePath) {
     const error = new Error("PDF export requires Google Chrome or Chromium.");
     error.status = 503;
+    error.clientCode = "PDF_BROWSER_MISSING";
     logError("markdown_pdf_chrome_missing", { path: relativePath });
     throw error;
   }
@@ -1382,15 +1383,20 @@ app.use((error, req, res, next) => {
   }
 
   const status = error.status || error.statusCode || 500;
+  const responseBody = {
+    error: status === 500 ? "Internal server error." : error.message,
+  };
+  if (error.clientCode) {
+    responseBody.code = error.clientCode;
+  }
+
   logError("request_failed", {
     method: req.method,
     path: req.originalUrl,
     status,
     error: error.message,
   });
-  res.status(status).json({
-    error: status === 500 ? "Internal server error." : error.message,
-  });
+  res.status(status).json(responseBody);
 });
 
 ensureContentDirs()

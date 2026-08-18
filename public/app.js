@@ -231,6 +231,15 @@ async function downloadMarkdownPdf(item, button) {
     method: "POST",
     body: JSON.stringify({ html: getCurrentMarkdownPdfHtml() }),
     headers: { "Content-Type": "application/json" },
+    onErrorResponse: async ({ response, data }) => {
+      if (response.status < 500 && data.code !== "PDF_BROWSER_MISSING") {
+        return false;
+      }
+
+      openMarkdownPrintDialog(item);
+      showCommentToast("服务端 PDF 生成不可用，已打开浏览器打印，可选择另存为 PDF。");
+      return true;
+    },
   });
 }
 
@@ -252,6 +261,9 @@ async function downloadMarkdownFile(item, button, options) {
 
     if (!response.ok) {
       const data = await response.json().catch(() => ({}));
+      if (options.onErrorResponse && await options.onErrorResponse({ response, data })) {
+        return;
+      }
       throw new Error(data.error || options.errorMessage);
     }
 
@@ -271,6 +283,89 @@ async function downloadMarkdownFile(item, button, options) {
     button.disabled = false;
     button.textContent = originalText;
   }
+}
+
+function openMarkdownPrintDialog(item) {
+  const article = previewElement.querySelector(".markdown-body");
+  if (!article) {
+    throw new Error("当前没有可导出的 Markdown 文档");
+  }
+
+  const iframe = document.createElement("iframe");
+  iframe.className = "pdf-print-frame";
+  iframe.title = "PDF 导出";
+  iframe.srcdoc = createPrintableMarkdownHtml(item, getCurrentMarkdownPdfHtml());
+  document.body.append(iframe);
+
+  const cleanup = () => {
+    iframe.remove();
+  };
+
+  iframe.addEventListener("load", () => {
+    const frameWindow = iframe.contentWindow;
+    if (!frameWindow) {
+      cleanup();
+      return;
+    }
+
+    frameWindow.addEventListener("afterprint", cleanup, { once: true });
+    setTimeout(() => {
+      frameWindow.focus();
+      frameWindow.print();
+      setTimeout(cleanup, 60000);
+    }, 300);
+  }, { once: true });
+}
+
+function createPrintableMarkdownHtml(item, html) {
+  const title = escapeHtml(item.name || item.path.split("/").pop() || "document");
+  const baseHref = escapeHtml(getMarkdownBaseHref(item.path));
+  const stylesheetHref = new URL("/assets/styles.css", window.location.origin).href;
+
+  return `<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <base href="${baseHref}">
+    <title>${title}</title>
+    <link rel="stylesheet" href="${stylesheetHref}">
+    <style>
+      @page { margin: 14mm; }
+      html, body { width: auto; height: auto; }
+      body { overflow: visible; background: #ffffff; }
+      .markdown-body {
+        width: auto;
+        max-width: none;
+        margin: 0;
+        padding: 0;
+      }
+      .markdown-table-wrap { overflow: visible; }
+      .markdown-toolbar,
+      .column-resize-handle { display: none; }
+      .mermaid svg {
+        max-width: 100%;
+        height: auto;
+      }
+    </style>
+  </head>
+  <body>
+    <article class="markdown-body">${html}</article>
+  </body>
+</html>`;
+}
+
+function getMarkdownBaseHref(filePath) {
+  const markdownDir = filePath.split("/").slice(0, -1).join("/");
+  const basePath = markdownDir ? `/preview/docs/${encodePreviewPath(markdownDir)}/` : "/preview/docs/";
+  return new URL(basePath, window.location.origin).href;
+}
+
+function escapeHtml(value) {
+  return String(value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
 }
 
 function getCurrentMarkdownPdfHtml() {
