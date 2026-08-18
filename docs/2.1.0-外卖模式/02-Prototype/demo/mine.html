@@ -44,6 +44,11 @@
                 <span class="menu-extra" id="bind-phone">未绑定</span>
                 <span class="menu-arrow" id="phone-arrow"></span>
               </div>
+              <a href="orders.html" class="menu-item">
+                <span class="menu-icon" id="m-orders"></span>
+                <span class="menu-label">我的订单</span>
+                <span class="menu-arrow" id="a-orders"></span>
+              </a>
               <a href="takeout-address-list.html" class="menu-item">
                 <span class="menu-icon" id="m2"></span>
                 <span class="menu-label">地址管理</span>
@@ -204,9 +209,11 @@
       });
 
       document.getElementById('m1').innerHTML = antIcon('mobile-outlined', 18);
+      document.getElementById('m-orders').innerHTML = antIcon('profile-outlined', 18);
       document.getElementById('m2').innerHTML = antIcon('environment-outlined', 18);
       document.getElementById('m3').innerHTML = antIcon('customer-service-outlined', 18);
       document.getElementById('m4').innerHTML = antIcon('dashboard-outlined', 18);
+      document.getElementById('a-orders').innerHTML = antIcon('right-outlined', 14);
       document.getElementById('a2').innerHTML = antIcon('right-outlined', 14);
       document.getElementById('a3').innerHTML = antIcon('right-outlined', 14);
       document.getElementById('phone-arrow').innerHTML = antIcon('right-outlined', 14);

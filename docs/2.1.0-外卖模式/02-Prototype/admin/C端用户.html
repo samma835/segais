@@ -168,33 +168,50 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue"
 
       <div class="detail-block">
         <div class="detail-block-title">下单记录</div>
-        <el-table :data="userOrders" border size="small" style="width:100%" v-if="userOrders.length">
-          <el-table-column label="订单号" min-width="160">
-            <template slot-scope="{row}">
-              <a class="order-link mono" @click.prevent="openOrderDetail(row)">{{ row.orderNo }}</a>
-            </template>
-          </el-table-column>
-          <el-table-column label="订单类型" width="100" align="center">
-            <template slot-scope="{row}">
-              <el-tag :type="row.orderModeTagType" size="mini">{{ row.orderModeLabel }}</el-tag>
-            </template>
-          </el-table-column>
-          <el-table-column label="订单状态" width="100" align="center">
-            <template slot-scope="{row}">
-              <el-tag :type="row.statusMeta.type" size="mini">{{ row.statusMeta.label }}</el-tag>
-            </template>
-          </el-table-column>
-          <el-table-column label="下单时间" width="168">
-            <template slot-scope="{row}">{{ formatTime(row.createdAt) }}</template>
-          </el-table-column>
-          <el-table-column label="实付金额" width="100" align="right">
-            <template slot-scope="{row}">¥{{ Number(row.displayAmount != null ? row.displayAmount : row.amount).toFixed(2) }}</template>
-          </el-table-column>
-          <el-table-column label="服务小区" min-width="120" show-overflow-tooltip>
-            <template slot-scope="{row}">{{ row.communityName || '—' }}</template>
-          </el-table-column>
-        </el-table>
-        <div v-else style="font-size:13px;color:#8c8c8c">暂无下单记录</div>
+        <el-tabs v-model="orderTab">
+          <el-tab-pane label="租赁订单" name="rental">
+            <el-table :data="userRentalOrders" border size="small" style="width:100%" v-if="userRentalOrders.length">
+              <el-table-column label="订单号" min-width="160">
+                <template slot-scope="{row}">
+                  <a class="order-link mono" @click.prevent="openOrderDetail(row)">{{ row.orderNo }}</a>
+                </template>
+              </el-table-column>
+              <el-table-column label="订单状态" width="100" align="center">
+                <template slot-scope="{row}">
+                  <el-tag :type="row.statusMeta.type" size="mini">{{ row.statusMeta.label }}</el-tag>
+                </template>
+              </el-table-column>
+              <el-table-column label="下单时间" width="168">
+                <template slot-scope="{row}">{{ formatTime(row.createdAt) }}</template>
+              </el-table-column>
+              <el-table-column label="实付金额" width="100" align="right">
+                <template slot-scope="{row}">¥{{ Number(row.displayAmount != null ? row.displayAmount : row.amount).toFixed(2) }}</template>
+              </el-table-column>
+            </el-table>
+            <div v-else style="font-size:13px;color:#8c8c8c">暂无租赁订单</div>
+          </el-tab-pane>
+          <el-tab-pane label="外卖订单" name="takeout">
+            <el-table :data="userTakeoutOrders" border size="small" style="width:100%" v-if="userTakeoutOrders.length">
+              <el-table-column label="订单号" min-width="160">
+                <template slot-scope="{row}">
+                  <a class="order-link mono" @click.prevent="openOrderDetail(row)">{{ row.orderNo }}</a>
+                </template>
+              </el-table-column>
+              <el-table-column label="订单状态" width="100" align="center">
+                <template slot-scope="{row}">
+                  <el-tag :type="row.statusMeta.type" size="mini">{{ row.statusMeta.label }}</el-tag>
+                </template>
+              </el-table-column>
+              <el-table-column label="下单时间" width="168">
+                <template slot-scope="{row}">{{ formatTime(row.createdAt) }}</template>
+              </el-table-column>
+              <el-table-column label="实付金额" width="100" align="right">
+                <template slot-scope="{row}">¥{{ Number(row.displayAmount != null ? row.displayAmount : row.amount).toFixed(2) }}</template>
+              </el-table-column>
+            </el-table>
+            <div v-else style="font-size:13px;color:#8c8c8c">暂无外卖订单</div>
+          </el-tab-pane>
+        </el-tabs>
       </div>
     </div>
   </div>
@@ -203,9 +220,10 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue"
 <script src="https://unpkg.com/vue@2.7.14/dist/vue.min.js"></script>
 <script src="https://unpkg.com/element-ui@2.15.13/lib/index.js"></script>
 <script src="../demo/js/mock-data.js?v=20260817"></script>
+<script src="../demo/js/order-rules.js?v=20260817"></script>
 <script src="../demo/js/storage.js?v=20260817"></script>
-<script src="../../../2.0.7-C端途径点/02-Prototype/demo/js/mock-data-v2.js"></script>
-<script src="../../../2.0.7-C端途径点/02-Prototype/demo/js/storage-v2.js"></script>
+<script src="../../../C端二期-途径点-20260630/02-Prototype/demo/js/mock-data-v2.js"></script>
+<script src="../../../C端二期-途径点-20260630/02-Prototype/demo/js/storage-v2.js"></script>
 <script src="js/admin-c-orders.js?v=20260817"></script>
 <script src="js/admin-c-users.js?v=20260817b"></script>
 <script>
@@ -225,7 +243,9 @@ new Vue({
       pageSize: 10,
       detailVisible: false,
       current: {},
-      userOrders: [],
+      orderTab: 'takeout',
+      userRentalOrders: [],
+      userTakeoutOrders: [],
       userAddresses: [],
     };
   },
@@ -278,20 +298,27 @@ new Vue({
     maskPhone: adminMaskPhone,
     openDetail: function (row) {
       this.current = Object.assign({}, row);
-      this.userOrders = getAdminCUserOrders(row.phone).map(function (o) {
+      var orders = getAdminCUserOrders(row.phone).map(function (o) {
         return enrichAdminOrder(o);
       });
+      this.userTakeoutOrders = orders.filter(function (o) { return o.orderMode === 'takeout'; });
+      this.userRentalOrders = orders.filter(function (o) { return o.orderMode !== 'takeout'; });
+      this.orderTab = this.userTakeoutOrders.length ? 'takeout' : 'rental';
       this.userAddresses = getAdminUserAddresses(row.phone);
       this.detailVisible = true;
     },
     closeDetail: function () {
       this.detailVisible = false;
       this.current = {};
-      this.userOrders = [];
+      this.userRentalOrders = [];
+      this.userTakeoutOrders = [];
       this.userAddresses = [];
     },
     openOrderDetail: function (row) {
-      window.open('C端订单.html?orderNo=' + encodeURIComponent(row.orderNo), '_blank');
+      var href = typeof adminOrderDetailHref === 'function'
+        ? adminOrderDetailHref(row)
+        : ('C端订单.html?orderNo=' + encodeURIComponent(row.orderNo));
+      window.open(href, '_blank');
     },
   },
   mounted: function () {

@@ -233,7 +233,7 @@ function submitRentalOrder(state) {
     billingType: state.selectedBilling,
     rentalMinutes: plan && plan.rentalMinutes ? plan.rentalMinutes : 30,
     amount: plan ? plan.price : 0,
-    status: 'pending_load',
+    status: 'PENDING_LOAD',
     createdAt: new Date().toISOString(),
     paidAt: new Date().toISOString(),
   };

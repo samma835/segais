@@ -1,4 +1,4 @@
-/** 本版本原型统一侧栏 · 2.1.0-外卖模式 */
+/** 本版本原型统一侧栏 · C端外卖场景-越凡逻辑-20260814 */
 
 function versionNavZone() {
   var path = window.location.pathname || '';
@@ -44,8 +44,8 @@ function resolveDemoNavActiveId(bodyId) {
     }
     if (bodyId === 'takeout-detail-load') {
       var status = params.get('status');
-      if (status === 'delivering') return 'takeout-detail-delivering';
-      if (status === 'pending_pickup') return 'takeout-detail-pickup';
+      if (status === 'DELIVERING') return 'takeout-detail-delivering';
+      if (status === 'PENDING_PICKUP') return 'takeout-detail-pickup';
     }
     if (bodyId === 'mine') {
       if (params.get('phone') === 'unbound') return 'mine-unbound';
@@ -54,7 +54,7 @@ function resolveDemoNavActiveId(bodyId) {
     if (bodyId === 'takeout-home' && params.get('community') === 'c5') {
       return 'takeout-home-no-service';
     }
-    if (bodyId === 'vehicle-load' && params.get('demoStatus') === 'delivering') {
+    if (bodyId === 'vehicle-load' && (params.get('demoStatus') === 'DELIVERING' || params.get('demoStatus') === 'delivering')) {
       return 'vehicle-load-delivering';
     }
     if (bodyId === 'takeout-address' || bodyId === 'takeout-address-edit') {
@@ -80,6 +80,7 @@ function detectVersionNavActiveId() {
     /* ignore */
   }
 
+  if (/\/admin\/C端外卖订单/.test(path)) return 'admin-c-takeout-orders';
   if (/\/admin\/C端用户/.test(path)) return 'admin-c-users';
   if (/\/admin\/C端订单/.test(path)) return 'admin-c-orders';
   if (/\/admin\/小区列表/.test(path)) return 'admin-communities';
@@ -116,6 +117,52 @@ function versionNavIcon(name, size) {
     size +
     '"></iconify-icon>'
   );
+}
+
+var DEMO_TAKEOUT_PRICE_STORAGE_KEY = 'demo_takeout_price_tier';
+
+function getSidebarTakeoutPriceTier() {
+  try {
+    var tier = localStorage.getItem(DEMO_TAKEOUT_PRICE_STORAGE_KEY);
+    return tier === 'paid' ? 'paid' : 'zero';
+  } catch (e) {
+    return 'zero';
+  }
+}
+
+function setSidebarTakeoutPriceTier(tierId) {
+  try {
+    localStorage.setItem(DEMO_TAKEOUT_PRICE_STORAGE_KEY, tierId === 'paid' ? 'paid' : 'zero');
+  } catch (e) { /* ignore */ }
+}
+
+function buildDemoPriceTierSidebarHtml() {
+  var tier = getSidebarTakeoutPriceTier();
+  return (
+    '<div class="demo-sidebar-price-tier">' +
+    '<div class="demo-sidebar-price-tier-label">演示配送费</div>' +
+    '<div class="demo-sidebar-price-tier-tabs">' +
+    '<button type="button" class="demo-sidebar-price-tab' +
+    (tier === 'zero' ? ' active' : '') +
+    '" data-demo-price-tier="zero">0 元</button>' +
+    '<button type="button" class="demo-sidebar-price-tab' +
+    (tier === 'paid' ? ' active' : '') +
+    '" data-demo-price-tier="paid">1 元</button>' +
+    '</div>' +
+    '<p class="demo-sidebar-price-tier-hint">切换后新建订单生效</p>' +
+    '</div>'
+  );
+}
+
+function bindDemoPriceTierSidebar() {
+  document.querySelectorAll('[data-demo-price-tier]').forEach(function (btn) {
+    btn.onclick = function () {
+      var next = btn.getAttribute('data-demo-price-tier');
+      if (next === getSidebarTakeoutPriceTier()) return;
+      setSidebarTakeoutPriceTier(next);
+      location.reload();
+    };
+  });
 }
 
 function buildVersionNavSidebarHtml(activeId) {
@@ -164,6 +211,7 @@ function buildVersionNavSidebarHtml(activeId) {
       .join('') +
     '</nav>' +
     '<div class="demo-sidebar-foot">' +
+    buildDemoPriceTierSidebarHtml() +
     (typeof Store !== 'undefined' && Store.resetDemo
       ? '<button type="button" class="demo-reset-btn" onclick="Store.resetDemo()">重置 Demo 数据</button>'
       : '') +
@@ -260,19 +308,23 @@ function bootVersionNav() {
 
   if (theme === 'hub' || (zone === 'demo' && /\/index\.html/.test(location.pathname))) {
     renderVersionNavHub(activeId);
+    bindDemoPriceTierSidebar();
     return;
   }
   if (zone === 'prototype-index' || (zone === 'unknown' && /\/02-Prototype\/index\.html/.test(location.pathname))) {
     renderVersionNavHub(activeId);
+    bindDemoPriceTierSidebar();
     return;
   }
   if (zone === 'admin') {
     renderVersionNavAdmin(activeId);
+    bindDemoPriceTierSidebar();
     return;
   }
   if (zone === 'workbench' || zone === 'demo') {
     renderVersionNavDemo(activeId);
   }
+  bindDemoPriceTierSidebar();
 }
 
 if (document.readyState === 'loading') {

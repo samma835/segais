@@ -118,11 +118,11 @@ function proceedStopOnOrder(order, manual) {
   var idx = order.currentStopIndex;
   var cur = order.stops[idx - 1];
   if (!cur) return false;
-  cur.status = 'completed';
+  cur.status = 'COMPLETED';
   cur.continuedAt = Date.now();
   if (idx >= order.totalStops) {
-    order.status = 'completed';
-    if (order.wave) order.wave.waveStatus = 'completed';
+    order.status = 'COMPLETED';
+    if (order.wave) order.wave.waveStatus = 'COMPLETED';
   } else {
     order.currentStopIndex = idx + 1;
     var next = order.stops[idx];

@@ -15,8 +15,8 @@
       <div class="phone-shell">
         <div class="page" data-require-community="1">
           <div class="nav-bar fresh"><span class="nav-title">我的订单</span></div>
-          <div class="order-type-tabs" id="biz-tabs"></div>
-          <div class="order-tabs" id="tabs"></div>
+          <div class="order-biz-tabs" id="biz-tabs"></div>
+          <div class="order-tabs" id="status-tabs"></div>
           <div class="section" style="padding-top:0">
             <div class="card-list" id="order-list"></div>
           </div>
@@ -26,73 +26,17 @@
   </div>
   <script src="js/icons.js"></script>
   <script src="js/mock-data.js"></script>
+  <script src="js/mock-data-v2.js"></script>
   <script src="js/business-modes.js"></script>
   <script src="js/order-rules.js"></script>
   <script src="js/takeout-utils.js"></script>
   <script src="js/storage.js"></script>
+  <script src="js/storage-v2.js"></script>
   <script src="../js/version-nav-config.js"></script>
   <script src="../js/version-nav.js"></script>
   <script src="js/demo-boot.js"></script>
   <script src="js/demo-nav.js"></script>
   <script src="js/tab-bar.js"></script>
-  <script>
-    (function () {
-      renderTabBar('orders');
-      var bizTabs = [
-        { id: 'all', label: '全部' },
-        { id: 'takeout', label: ORDER_BUSINESS_TAB_MAP.takeout.label },
-      ];
-      var statusTabs = [
-        { id: 'all', label: ORDER_TAB_FILTER_MAP.all.label },
-        { id: 'ongoing', label: ORDER_TAB_FILTER_MAP.ongoing.label },
-        { id: 'completed', label: ORDER_TAB_FILTER_MAP.completed.label },
-        { id: 'cancelled', label: ORDER_TAB_FILTER_MAP.cancelled.label },
-      ];
-      var activeBiz = 'all';
-      var activeStatus = 'all';
-
-      function statusBadge(s) {
-        var map = { pending_pay: 'badge-orange', pending_load: 'badge-orange', delivering: 'badge-blue', pending_pickup: 'badge-green', completed: 'badge-gray', cancelled: 'badge-gray', timeout_closed: 'badge-gray' };
-        return map[s] || 'badge-gray';
-      }
-
-      function render() {
-        document.getElementById('biz-tabs').innerHTML = bizTabs.map(function (f) {
-          return '<span class="order-type-tab' + (f.id === activeBiz ? ' active' : '') + '" data-biz="' + f.id + '">' + f.label + '</span>';
-        }).join('');
-        document.querySelectorAll('[data-biz]').forEach(function (el) {
-          el.onclick = function () { activeBiz = el.dataset.biz; render(); };
-        });
-        document.getElementById('tabs').innerHTML = statusTabs.map(function (f) {
-          return '<span class="order-tab' + (f.id === activeStatus ? ' active' : '') + '" data-id="' + f.id + '">' + f.label + '</span>';
-        }).join('');
-        document.querySelectorAll('.order-tab').forEach(function (el) {
-          el.onclick = function () { activeStatus = el.dataset.id; render(); };
-        });
-        var list = Store.getOrders().filter(function (o) {
-          if (o.businessType !== 'takeout') return false;
-          return orderMatchesBusinessTab(o, activeBiz) && orderMatchesTabFilter(o, activeStatus);
-        });
-        var el = document.getElementById('order-list');
-        if (!list.length) { el.innerHTML = '<div class="empty-state">暂无订单</div>'; return; }
-        el.innerHTML = list.map(function (o) {
-          var href = orderDetailHref(o);
-          var bizTag = '<span class="biz-tag biz-tag-takeout">外卖</span>';
-          var statusText = takeoutListStatusLabel(o.status);
-          var sub = takeoutSubStatusLabel(o.status) ? ' · ' + takeoutSubStatusLabel(o.status) : '';
-          return '<a class="card clickable" href="' + href + '">' +
-            '<div style="display:flex;justify-content:space-between;margin-bottom:8px">' +
-            '<span>' + bizTag + '<span class="badge ' + statusBadge(o.status) + '">' + statusText + sub + '</span></span>' +
-            '<span style="font-size:12px;color:var(--sub)">' + o.orderNo + '</span></div>' +
-            '<div style="font-weight:500;margin-bottom:4px">' + o.addressText + '</div>' +
-            '<div style="font-size:12px;color:var(--sub)">' + o.vehicleName + '</div>' +
-            '<div style="display:flex;justify-content:space-between;margin-top:8px;font-size:13px">' +
-            '<span style="color:var(--sub)">' + new Date(o.createdAt).toLocaleString('zh-CN') + '</span>' +
-            '<span style="font-weight:600;color:var(--mint)">¥' + Number(o.amount).toFixed(2) + '</span></div></a>';
-        }).join('');
-      }
-      render();
-    })();
-  </script>
+  <script src="js/orders-page.js"></script>
 </body>
 </html>

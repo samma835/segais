@@ -123,6 +123,48 @@
   flex-shrink: 0;
 }
 
+.demo-sidebar-price-tier {
+  margin-bottom: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.demo-sidebar-price-tier-label {
+  font-size: 11px;
+  color: #888;
+  margin-bottom: 8px;
+}
+
+.demo-sidebar-price-tier-tabs {
+  display: flex;
+  gap: 6px;
+}
+
+.demo-sidebar-price-tab {
+  flex: 1;
+  padding: 6px 0;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.04);
+  color: #bbb;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.demo-sidebar-price-tab.active {
+  border-color: rgba(46, 204, 170, 0.6);
+  background: rgba(46, 204, 170, 0.18);
+  color: #fff;
+  font-weight: 600;
+}
+
+.demo-sidebar-price-tier-hint {
+  margin: 6px 0 0;
+  font-size: 10px;
+  color: #666;
+  line-height: 1.4;
+}
+
 .demo-reset-btn {
   width: 100%;
   padding: 8px;

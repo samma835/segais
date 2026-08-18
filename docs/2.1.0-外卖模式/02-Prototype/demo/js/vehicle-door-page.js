@@ -6,19 +6,22 @@ function initVehicleDoorPage(scene) {
   var params = new URLSearchParams(location.search);
   var sn = params.get('sn') || 'YF001';
   var demoStatus = params.get('demoStatus');
-  var forcePickup = params.get('pickup') === '1';
-  if (demoStatus === 'delivering') {
-    Store.ensureScanDemoOrder(sn, 'delivering');
-  } else if (scene === 'pickup' && !forcePickup) {
-    Store.ensureScanDemoOrder(sn, 'pending_pickup');
+  var orderNoParam = params.get('orderNo');
+  if (orderNoParam && scene === 'pickup') {
+    var orderByNo = Store.getOrder(orderNoParam);
+    if (orderByNo && orderByNo.status === 'PENDING_PICKUP') {
+      renderPickupUI(orderByNo, orderByNo.vehicleSn || sn);
+      return;
+    }
+  }
+  if (demoStatus === 'DELIVERING' || demoStatus === 'delivering') {
+    Store.ensureScanDemoOrder(sn, 'DELIVERING');
+  } else if (scene === 'pickup') {
+    Store.ensureScanDemoOrder(sn, 'PENDING_PICKUP');
   }
   var resolved = Store.resolveVehicleScan(sn, params.get('as') === 'owner' ? 'owner' : 'guest', scene);
   if (resolved.type === 'detail') {
     location.href = 'takeout-detail.html?orderNo=' + encodeURIComponent(resolved.order.orderNo);
-    return;
-  }
-  if (resolved.type === 'delivering' && forcePickup) {
-    renderPickupUI(resolved.order, sn);
     return;
   }
   if (resolved.type === 'delivering') {
@@ -30,7 +33,7 @@ function initVehicleDoorPage(scene) {
     return;
   }
   if (resolved.type === 'yuefan_load' && scene === 'load') {
-    renderYuefanLoadUI(sn);
+    renderYuefanLoadUI(sn, resolved.order);
     return;
   }
   if (scene === 'load') {
@@ -41,22 +44,22 @@ function initVehicleDoorPage(scene) {
 }
 
 function renderDeliveringUI(order, sn) {
-  var pickupUrl = typeof buildTakeoutPickupLandingUrl === 'function'
-    ? buildTakeoutPickupLandingUrl(sn || order.vehicleSn)
-    : ('vehicle-pickup.html?sn=' + encodeURIComponent(sn || order.vehicleSn || 'YF001') + '&pickup=1');
   document.getElementById('door-root').innerHTML =
     '<div class="nav-bar fresh door-delivering-nav"><a class="nav-back" href="home.html?seed=1">' + antIcon('left-outlined', 20) + '</a><span class="nav-title">配送中</span></div>' +
-    '<div class="door-page-hero">' +
+    '<div class="door-page-hero door-delivering-hero">' +
     '<h2>无人车配送中</h2>' +
     '<p>订单 ' + order.orderNo + ' 正在配送</p>' +
     '</div>' +
-    '<div style="padding:0 16px 24px">' +
-    '<a href="' + pickupUrl + '" class="btn btn-ghost btn-block">提前取出</a>' +
-    '</div>';
+    '<div class="door-delivering-intro-wrap">' +
+    (typeof buildDeliveringIntroHtml === 'function' ? buildDeliveringIntroHtml() : '') +
+    '<div class="door-delivering-actions">' +
+    '<a href="takeout-home.html" class="btn btn-mint btn-block">用机器人取外卖</a>' +
+    '</div></div>';
 }
 
-function renderYuefanLoadUI(sn) {
+function renderYuefanLoadUI(sn, existingOrder) {
   var communityId = getCommunityIdForVehicleSn(sn);
+  var csPhone = typeof getCustomerServicePhone === 'function' ? getCustomerServicePhone() : '400-888-6688';
 
   var root = document.getElementById('door-root');
   root.innerHTML =
@@ -69,18 +72,17 @@ function renderYuefanLoadUI(sn) {
     '</div>' +
     '<div id="door-countdown-bar" class="door-countdown-bar" style="display:none"></div>' +
     '<div id="door-actions" style="margin-top:12px"></div>' +
+    '<div id="door-load-cancel" style="display:none"></div>' +
     '<div id="door-load-intro" class="door-load-intro-wrap" style="display:none"></div>' +
     buildYuefanLoadCarouselHtml() +
+    '<p class="door-user-link-wrap door-user-link-bottom" id="door-user-link-bottom"><a href="takeout-home.html" class="door-user-link">我是用户</a></p>' +
     '</div>';
 
   var otpRow = document.getElementById('door-otp-row');
   var otpCtrl = otpRow ? bindDoorOtpInput(otpRow) : null;
-  var selectedAddress = null;
+  var pendingOrder = existingOrder || null;
   var carousel = document.getElementById('yuefan-carousel');
   if (carousel) bindYuefanCarousel(carousel);
-
-  var residentBtn = document.getElementById('btn-resident-pickup');
-  if (residentBtn) residentBtn.href = 'vehicle-pickup.html?sn=' + encodeURIComponent(sn);
 
   document.getElementById('btn-open-door').onclick = function () {
     var code = otpCtrl ? otpCtrl.getValue() : '';
@@ -93,41 +95,84 @@ function renderYuefanLoadUI(sn) {
       alert('未找到匹配的收货地址，请查看下方指引或联系顾客');
       return;
     }
+    function afterMatch(addr) {
+      try {
+        pendingOrder = Store.createTakeoutOrderOnCodeMatch(sn, addr, code);
+      } catch (e) {
+        alert((e && e.message) ? e.message : '创建订单失败');
+        return;
+      }
+      proceedRiderOpen(sn, addr, code, pendingOrder.orderNo);
+    }
     if (matches.length === 1) {
-      selectedAddress = matches[0];
-      promptRiderAddressConfirm(selectedAddress, function () { proceedRiderOpen(sn, selectedAddress, code); });
+      promptRiderAddressConfirm(matches[0], function () { afterMatch(matches[0]); });
       return;
     }
-    promptRiderAddressPickSheet(matches, function (addr) {
-      selectedAddress = addr;
-      proceedRiderOpen(sn, addr, code);
-    });
+    promptRiderAddressPickSheet(matches, function (addr) { afterMatch(addr); });
   };
 
   var existingSession = typeof getRiderLoadSession === 'function' ? getRiderLoadSession() : null;
   if (existingSession && existingSession.sn === sn) {
-    showRiderDoorOpenedUI(sn);
+    pendingOrder = existingSession.orderNo ? Store.getOrder(existingSession.orderNo) : pendingOrder;
+    showRiderDoorOpenedUI(sn, pendingOrder);
   }
 }
 
-function proceedRiderOpen(sn, address, code) {
-  var res = Store.openRiderLoadDoor(sn, address, code);
+function proceedRiderOpen(sn, address, code, orderNo) {
+  var res = Store.openRiderLoadDoor(sn, address, code, orderNo);
   if (!res.ok) {
     alert(res.message || '开门失败');
     return;
   }
-  showRiderDoorOpenedUI(sn);
+  showRiderDoorOpenedUI(sn, res.order || (orderNo ? Store.getOrder(orderNo) : null));
 }
 
-function showRiderDoorOpenedUI(sn) {
+function showRiderDoorOpenedUI(sn, order) {
   var otpEntry = document.getElementById('door-otp-entry');
   if (otpEntry) otpEntry.style.display = 'none';
   var carousel = document.getElementById('yuefan-carousel');
   if (carousel) carousel.style.display = 'none';
+  var userLink = document.getElementById('door-user-link-bottom');
+  if (userLink) userLink.style.display = 'none';
   var introWrap = document.getElementById('door-load-intro');
   if (introWrap) {
     introWrap.style.display = 'block';
     introWrap.innerHTML = typeof buildRiderLoadIntroHtml === 'function' ? buildRiderLoadIntroHtml() : '';
+  }
+  var cancelWrap = document.getElementById('door-load-cancel');
+  if (cancelWrap && order && order.orderNo) {
+    cancelWrap.style.display = 'block';
+    cancelWrap.innerHTML = typeof buildRiderLoadHelperLinksHtml === 'function'
+      ? buildRiderLoadHelperLinksHtml() : '';
+    var reopenLink = document.getElementById('link-reopen-door');
+    if (reopenLink) {
+      reopenLink.onclick = function (e) {
+        e.preventDefault();
+        promptRiderReopenConfirm(function () {
+          var res = Store.reopenRiderLoadDoor(sn);
+          if (!res.ok) {
+            alert(res.message || '重新开门失败');
+            return;
+          }
+          if (typeof showTakeoutToast === 'function') showTakeoutToast('已重新发送开门指令');
+          else alert('已重新发送开门指令');
+        });
+      };
+    }
+    var cancelLink = document.getElementById('link-cancel-load');
+    if (cancelLink) {
+      cancelLink.onclick = function (e) {
+        e.preventDefault();
+        promptRiderCancelConfirm(function () {
+          var res = Store.cancelTakeoutOrder(order.orderNo, 'rider');
+          if (!res.ok) { alert(res.message || '取消失败'); return; }
+          if (typeof setRiderLoadSession === 'function') setRiderLoadSession(null);
+          document.getElementById('door-root').innerHTML =
+            '<div class="door-page-hero"><h2>订单已取消</h2><p>车辆已释放，可继续接单</p>' +
+            '<a href="vehicle-load.html?sn=' + encodeURIComponent(sn) + '" class="btn btn-mint" style="margin-top:16px;display:inline-block">重新装货</a></div>';
+        });
+      };
+    }
   }
   var actionsEl = document.getElementById('door-actions');
   if (!actionsEl) return;
@@ -146,7 +191,7 @@ function showRiderDoorOpenedUI(sn) {
     closing = true;
     closeBtn.disabled = true;
     clearInterval(t);
-    finishRiderClose(sn, auto, function () {
+    finishRiderClose(sn, auto, order, function () {
       closing = false;
       closeBtn.disabled = false;
     });
@@ -159,7 +204,7 @@ function showRiderDoorOpenedUI(sn) {
   closeBtn.onclick = function () { triggerClose(false); };
 }
 
-function finishRiderClose(sn, auto, onDone) {
+function finishRiderClose(sn, auto, order, onDone) {
   var res = Store.closeRiderLoadDoor(sn, auto);
   if (!res.ok) {
     if (typeof showTakeoutToast === 'function') showTakeoutToast(res.message || '操作失败');
@@ -168,89 +213,169 @@ function finishRiderClose(sn, auto, onDone) {
     return;
   }
   document.getElementById('door-root').innerHTML =
-    '<div class="door-page-hero"><h2>发车成功</h2><p>订单已创建，进入配送中</p>' +
-    '<p class="mono" style="font-size:12px;margin-top:8px">' + res.order.orderNo + '</p>' +
-    '<a href="home.html" class="btn btn-mint" style="margin-top:16px;display:inline-block">返回首页</a></div>';
+    typeof buildRiderDepartSuccessHtml === 'function'
+      ? buildRiderDepartSuccessHtml(res.order)
+      : '<div class="door-page-hero"><h2>发车成功</h2></div>';
+  if (typeof bindRiderDepartSuccessPage === 'function') {
+    bindRiderDepartSuccessPage(res.order, function () {
+      var cancelRes = Store.cancelTakeoutRiderException(res.order.orderNo);
+      if (!cancelRes.ok) {
+        alert(cancelRes.message || '当前状态不可取消，请联系客服');
+        return;
+      }
+      document.getElementById('door-root').innerHTML =
+        '<div class="door-page-hero"><h2>任务已取消</h2><p>已通知平台处理</p></div>';
+    });
+  }
 }
 
 function renderPickupUI(order, sn) {
+  if (order.doorOpenAt && order.status === 'PENDING_PICKUP') {
+    renderPickupOpenedShell(order, sn);
+    return;
+  }
   var root = document.getElementById('door-root');
+  var amountText = formatTakeoutAmountYuan(order);
   var unpaid = isTakeoutUnpaid(order);
-  var showDeliveringHint = order.status === 'delivering' && !order.earlyPickup && !order.doorOpenAt;
+  var actionLabel = unpaid
+    ? (order.amountFen === 0 ? '验证并确认' : '验证并支付 ¥' + amountText)
+    : '验证并开门';
+  if (unpaid && order.payStatus === 'paying') {
+    actionLabel = '支付处理中…';
+  } else if (unpaid && order.payStatus === 'failed' && order.amountFen > 0) {
+    actionLabel = '重新支付 ¥' + amountText;
+  }
   root.innerHTML =
-    '<div class="nav-bar fresh"><span class="nav-title">开门取货</span></div>' +
+    '<div class="nav-bar fresh"><a class="nav-back" href="takeout-detail.html?orderNo=' + encodeURIComponent(order.orderNo) + '">' + antIcon('left-outlined', 20) + '</a><span class="nav-title">开门取货</span></div>' +
     '<div class="section door-load-top">' +
-    (showDeliveringHint ? '<p class="takeout-load-hint" id="pickup-delivering-hint">车辆配送中，输入手机号后 4 位可提前取货</p>' : '') +
+    '<div id="door-pickup-entry">' +
     buildDoorOtpInputHtml('请输入手机号后 4 位') +
-    (unpaid ? '<div class="card" style="margin:12px 0"><div class="fee-row"><span>待支付</span><span>¥' + formatTakeoutAmountYuan(order) + '</span></div></div>' : '') +
-    '<button class="btn btn-mint btn-block" id="btn-pickup-action">' + (unpaid ? '支付并开门' : '开门取货') + '</button>' +
+    '<div class="door-pickup-fee">配送费：<strong>¥' + amountText + '</strong></div>' +
+    '<button class="btn btn-mint btn-block" id="btn-pickup-verify" style="margin-top:16px">' + actionLabel + '</button>' +
+    '</div>' +
     '<div id="door-countdown-bar" class="door-countdown-bar" style="display:none"></div>' +
+    '<div id="door-pickup-opened-panel" style="display:none"></div>' +
     '<div id="door-actions" style="margin-top:12px"></div>' +
     buildPickupGuideHtml() +
     '</div>';
 
   var otpRow = document.getElementById('door-otp-row');
   var otpCtrl = otpRow ? bindDoorOtpInput(otpRow) : null;
-  var doorOpened = false;
 
-  document.getElementById('btn-pickup-action').onclick = function () {
+  function showDoorPageTip(msg) {
+    if (typeof showTakeoutToast === 'function') showTakeoutToast(msg);
+    else if (typeof showPhoneCenterDialog === 'function') {
+      showPhoneCenterDialog({
+        title: '提示',
+        contentHtml: '<p class="door-confirm-tip">' + msg + '</p>',
+        confirmText: '知道了',
+        cancelText: '',
+      });
+    }
+  }
+
+  document.getElementById('btn-pickup-verify').onclick = function () {
+    var btn = document.getElementById('btn-pickup-verify');
+    if (btn && btn.disabled) return;
     var code = otpCtrl ? otpCtrl.getValue() : '';
-    if (!verifyTakeoutOpenCode(order, code)) {
-      alert('手机号后四位不正确');
+    if (code.length !== 4) {
+      showDoorPageTip('请输入 4 位手机后四位');
       return;
     }
-    if (order.status === 'delivering') {
-      var earlyRes = Store.requestTakeoutEarlyPickup(order.orderNo, code);
-      if (!earlyRes.ok) {
-        alert(earlyRes.message || '提前取出失败');
-        return;
-      }
-      order = earlyRes.order;
-      unpaid = isTakeoutUnpaid(order);
-      var hintEl = document.getElementById('pickup-delivering-hint');
-      if (hintEl) hintEl.remove();
+    if (!verifyTakeoutOpenCode(order, code)) {
+      showDoorPageTip('手机号后四位不正确');
+      return;
     }
-    if (unpaid && !doorOpened) {
-      var payRes = Store.payTakeoutOrderAtPickup(order.orderNo);
-      if (!payRes.ok) {
-        alert(payRes.message || '支付失败');
-        return;
-      }
-      order = payRes.order;
+    if (order.payStatus === 'paying') {
+      showDoorPageTip('支付处理中，请稍候');
+      return;
     }
-    if (doorOpened) return;
-    promptPickupDoorRoomConfirm(order, function () {
-      var openRes = Store.openTakeoutDoor(order.orderNo, 'pickup', { verifyCode: true, code: code });
-      if (!openRes.ok) {
-        alert(openRes.message || '开门失败');
-        return;
-      }
-      doorOpened = true;
-      showPickupOpenedUI(order);
-    });
+    function proceedOpen(paidOrder) {
+      promptPickupDoorRoomConfirm(paidOrder, function () {
+        var openRes = Store.openTakeoutDoor(paidOrder.orderNo, 'pickup', { verifyCode: true, code: code });
+        if (!openRes.ok) {
+          showDoorPageTip(openRes.message || '开门失败');
+          return;
+        }
+        renderPickupOpenedShell(Store.getOrder(paidOrder.orderNo), sn);
+      });
+    }
+    if (!isTakeoutUnpaid(order)) {
+      proceedOpen(order);
+      return;
+    }
+    if (typeof runTakeoutPickupPayFlow === 'function') {
+      runTakeoutPickupPayFlow(order, function (paidOrder) {
+        order = paidOrder;
+        proceedOpen(paidOrder);
+      }, function (msg) {
+        if (msg && msg !== '已取消支付') showDoorPageTip(msg);
+        if (order.payStatus === 'failed' || order.payStatus === 'unpaid') {
+          renderPickupUI(Store.getOrder(order.orderNo) || order, sn);
+        }
+      });
+      return;
+    }
+    var payRes = Store.payTakeoutOrderAtPickup(order.orderNo);
+    if (!payRes.ok) {
+      showDoorPageTip(payRes.message || '支付失败');
+      return;
+    }
+    order = payRes.order;
+    proceedOpen(order);
   };
 }
 
-function showPickupOpenedUI(order) {
-  var codeSection = document.getElementById('door-code-section');
-  if (codeSection) codeSection.style.display = 'none';
-  var actionBtn = document.getElementById('btn-pickup-action');
-  if (actionBtn) actionBtn.style.display = 'none';
-  document.getElementById('door-actions').innerHTML = '<button class="btn btn-mint btn-block" id="btn-close-door">关门完成取货</button>';
+function renderPickupOpenedShell(order, sn) {
+  var root = document.getElementById('door-root');
+  root.innerHTML =
+    '<div class="nav-bar fresh"><span class="nav-title">开门取货</span></div>' +
+    '<div class="section door-load-top">' +
+    '<div id="door-countdown-bar" class="door-countdown-bar"></div>' +
+    (typeof buildPickupOpenedPanelHtml === 'function' ? buildPickupOpenedPanelHtml(order) : '') +
+    '<div id="door-actions" style="margin-top:12px"></div>' +
+    '</div>';
+  showPickupOpenedUI(order, sn);
+}
+
+function showPickupOpenedUI(order, sn) {
+  var actionsEl = document.getElementById('door-actions');
+  if (actionsEl) {
+    actionsEl.innerHTML = '<button class="btn btn-mint btn-block" id="btn-close-door">关门完成取货</button>';
+  }
+  if (typeof bindPickupOpenedPanel === 'function') {
+    bindPickupOpenedPanel(order, function () {
+      var res = Store.reopenPickupDoor(order.orderNo);
+      if (!res.ok) {
+        alert(res.message || '重新开门失败');
+        return;
+      }
+      if (typeof showTakeoutToast === 'function') showTakeoutToast('已重新发送开门指令');
+      else alert('已重新发送开门指令');
+    });
+  }
   var sec = TAKEOUT_RULES.doorAutoCloseSeconds;
   var remain = sec;
   var bar = document.getElementById('door-countdown-bar');
-  bar.style.display = 'block';
-  bar.textContent = remain + ' 秒后自动关门完成取货';
+  if (bar) {
+    bar.style.display = 'block';
+    bar.textContent = remain + ' 秒后自动关门完成取货';
+  }
   var t = setInterval(function () {
     remain -= 1;
-    bar.textContent = remain + ' 秒后自动关门完成取货';
-    if (remain <= 0) { clearInterval(t); finishClose(order.orderNo, 'pickup', true); }
+    if (bar) bar.textContent = remain + ' 秒后自动关门完成取货';
+    if (remain <= 0) {
+      clearInterval(t);
+      finishClose(order.orderNo, 'pickup', true);
+    }
   }, 1000);
-  document.getElementById('btn-close-door').onclick = function () {
-    clearInterval(t);
-    finishClose(order.orderNo, 'pickup', false);
-  };
+  var closeBtn = document.getElementById('btn-close-door');
+  if (closeBtn) {
+    closeBtn.onclick = function () {
+      clearInterval(t);
+      finishClose(order.orderNo, 'pickup', false);
+    };
+  }
 }
 
 function finishClose(orderNo, scene, auto) {

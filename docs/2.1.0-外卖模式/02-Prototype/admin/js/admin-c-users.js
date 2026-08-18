@@ -22,7 +22,7 @@ var ADMIN_C_USER_SEEDS = [
 ];
 
 function adminUserIsCancelledOrder(order) {
-  return order && order.status === 'cancelled';
+  return order && order.status === 'CANCELLED';
 }
 
 function readAdminTakeoutAddresses() {

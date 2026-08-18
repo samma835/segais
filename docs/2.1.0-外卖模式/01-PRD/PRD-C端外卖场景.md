@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 |------|------|
-| **文档版本** | v2.8 |
+| **文档版本** | v2.9 |
 | **最后更新** | 2026-08-18 |
 | **作者** | 产品团队 |
 | **状态** | 待审核 |
@@ -15,7 +15,7 @@
 
 ### 1.1 背景
 
-越凡机器人外卖履约与现有「用户选车下单」模式不同：用户在 C 端**不选车、不主动下单**，仅维护收货地址并将**配送码（手机号后四位）**备注给外卖平台骑手；骑手到车身扫码、输入顾客手机后四位匹配地址后**即创建 `pending_load` 订单**；装货关门发车后转 `delivering`；住户在车辆到站后输入手机号后四位完成**取货支付与开门**。
+越凡机器人外卖履约与现有「用户选车下单」模式不同：用户在 C 端**不选车、不主动下单**，仅维护收货地址并将**配送码（手机号后四位）**备注给外卖平台骑手；骑手到车身扫码、输入顾客手机后四位匹配地址后**即创建 `PENDING_LOAD` 订单**；装货关门发车后转 `DELIVERING`；住户在车辆到站后输入手机号后四位完成**取货支付与开门**。
 
 本期在复刻上述链路的同时，需支持运营将外卖单价配置为 **0 元**，并在取货环节走「0 元确认」而非拉起收银台。
 
@@ -25,14 +25,14 @@
 |------|------|
 | G1 | 用户进入外卖模式后优先维护收货地址，支持多地址、默认地址与跨小区地址管理 |
 | G2 | 开门凭证为用户手机号后四位（固定、非订单随机码），装货与取货共用 |
-| G3 | 骑手输入手机后四位匹配小区内地址后创建 `pending_load` 订单；关门发车转 `delivering` |
+| G3 | 骑手输入手机后四位匹配小区内地址后创建 `PENDING_LOAD` 订单；关门发车转 `DELIVERING` |
 | G4 | 订单状态：待装货 → 配送中 → 待取货 → 已完成；取货时支付；**不支持配送中提前取出** |
 | G5 | 外卖模式支持 **0～999.99 元**单价与服务时段配置（后台与 B 端工作台一致） |
 | G6 | 外卖首页不展示车辆，按小区聚合展示最低价格与服务时段并集 |
 | G7 | **支持 0 元取货支付**；0 元订单支付成功后**不支持退款** |
 | G8 | 非 0 元且 `payStatus=success` 的订单，退款规则与 [C端订单退款取消](../C端订单退款取消-20260812/01-PRD/PRD-C端订单退款取消.md) 对齐 |
 | G9 | 装货异常可取消订单；装货/取货履约拍照落库并在后台展示 |
-| G10 | 车辆到站 `pending_pickup` 后立即外呼收货人；10 分钟未取货回起点后订单 `timeout_closed` |
+| G10 | 车辆到站 `PENDING_PICKUP` 后立即外呼收货人；10 分钟未取货回起点后订单 `TIMEOUT_CLOSED` |
 | G11 | 外卖订单与租赁订单独立列表页；后台订单详情补齐金额、状态、收货信息、C 端用户与外卖员信息 |
 
 ---
@@ -44,11 +44,11 @@
 | 地址簿、配送码复制、地址双态首页；我的页地址管理入口 | 配送中提前取出 |
 | 租赁首页 Banner + 车辆列表；外卖首页 Banner + 地址卡片 / 无服务空态 | 部分退款 |
 | 骑手扫码装货（三屏引导、多地址居中弹窗、收货人姓名、3 分钟关门倒计时、取消订单、客服电话） | 客服电话按小区差异化（**平台统一号**） |
-| `pending_load` 态及取消；到站取货、**0 元支付（免收银台）** | — |
+| `PENDING_LOAD` 态及取消；到站取货、**0 元支付（免收银台）** | — |
 | 装货关门前 / 取货开门后拍照；后台订单详情展示 | — |
-| 10 分钟未取货 → 车辆回起点 → `timeout_closed` | — |
+| 10 分钟未取货 → 车辆回起点 → `TIMEOUT_CLOSED` | — |
 | 外卖/租赁订单独立列表页 | — |
-| 到站 `pending_pickup` 立即外呼收货人 | — |
+| 到站 `PENDING_PICKUP` 立即外呼收货人 | — |
 | 后台与 B 端工作台运营模式（含外卖服务时段、0 元单价） | — |
 | 后台小区 Banner 上传（JPG/PNG/JPEG/GIF） | — |
 
@@ -59,12 +59,14 @@
 | `amountFen > 0` | 取货时拉起支付；成功后 `payStatus=success` | 可按退款 PRD 发起退款（后台/用户侧规则以退款 PRD 为准） |
 | **`amountFen = 0`** | **不拉起收银台**；用户点击「确认开门」或等价按钮后，系统直接记 `payStatus=success`、`paidAt=now` | **不支持退款**（无实付金额、无支付流水） |
 | 未支付 | `payStatus=unpaid` | 不涉及退款 |
+| 支付中 | `payStatus=paying` | 不涉及退款；**防重复提交**，须等待结果 |
+| 支付失败 | `payStatus=failed` | 不涉及退款；可重新发起支付 |
 
 **说明**：
 
 - 0 元付是本期**必须支持**的能力，用于试运营、活动免单等场景。
 - 后台「发起退款」入口对 0 元订单应**置灰或拦截**，提示「0 元订单无需退款」。
-- 越凡外卖订单在 `pending_load` 取消时不涉及退款（尚未支付）。
+- 越凡外卖订单在 `PENDING_LOAD` 取消时不涉及退款（尚未支付）。
 
 ---
 
@@ -74,43 +76,55 @@
 
 ```mermaid
 stateDiagram-v2
-  [*] --> pending_load: 骑手输码匹配成功（创建订单）
-  pending_load --> cancelled: 骑手/后台取消
-  pending_load --> delivering: 装货关门发车
-  delivering --> pending_pickup: 车辆到站
-  pending_pickup --> completed: 取货支付+输码开门+关门
-  pending_pickup --> timeout_closed: 10分钟未取货且车辆回起点
-  delivering --> timeout_closed: 回起点通知（异常未取）
-  cancelled --> [*]
-  completed --> [*]
-  timeout_closed --> [*]
-  state "待装货 pending_load" as pending_load
-  state "配送中 delivering" as delivering
-  state "待取货 pending_pickup" as pending_pickup
-  state "已完成 completed" as completed
-  state "已取消 cancelled" as cancelled
-  state "超时关闭 timeout_closed" as timeout_closed
+  [*] --> PENDING_LOAD: 骑手输码匹配成功（创建订单）
+  PENDING_LOAD --> CANCELLED: 骑手/后台取消
+  PENDING_LOAD --> DELIVERING: 装货关门发车
+  DELIVERING --> PENDING_PICKUP: 车辆到站
+  PENDING_PICKUP --> COMPLETED: 取货支付+输码开门+关门
+  PENDING_PICKUP --> TIMEOUT_CLOSED: 10分钟未取货且车辆回起点
+  DELIVERING --> TIMEOUT_CLOSED: 回起点通知（异常未取）
+  CANCELLED --> [*]
+  COMPLETED --> [*]
+  TIMEOUT_CLOSED --> [*]
+  state "待装货 PENDING_LOAD" as PENDING_LOAD
+  state "配送中 DELIVERING" as DELIVERING
+  state "待取货 PENDING_PICKUP" as PENDING_PICKUP
+  state "已完成 COMPLETED" as COMPLETED
+  state "已取消 CANCELLED" as CANCELLED
+  state "超时关闭 TIMEOUT_CLOSED" as TIMEOUT_CLOSED
 ```
 
 ### 3.2 支付状态流转
 
-支付状态 `payStatus` 与订单主状态正交，全程在取货前保持未支付：
+支付状态 `payStatus` 与订单主状态正交；仅在取货环节发生支付，建单至到站前保持 `unpaid`。
 
 ```mermaid
 stateDiagram-v2
-  [*] --> unpaid: 建单 pending_load
-  unpaid --> success: 待取货支付（含0元确认）
+  [*] --> unpaid: 建单 PENDING_LOAD
+  unpaid --> paying: 发起取货支付
+  paying --> success: 支付成功或0元确认
+  paying --> failed: 支付失败/超时
+  failed --> paying: 用户重新支付
   success --> [*]: 取货开门
   state "未支付 unpaid" as unpaid
+  state "支付中 paying" as paying
+  state "支付失败 failed" as failed
   state "已支付 success" as success
 ```
 
+| payStatus | 说明 | 防重规则 |
+|-----------|------|----------|
+| `unpaid` | 建单至取货前默认态 | 可发起支付 |
+| `paying` | 已提交支付请求，等待网关/收银台结果 | **不可重复提交**；前端按钮置灰；服务端幂等拦截 |
+| `failed` | 支付失败或回调超时 | 可重新发起；回到取货页重试 |
+| `success` | 支付成功或 0 元确认完成 | 不可再次支付；方可开门 |
+
 | 订单状态 | payStatus | 说明 |
 |----------|-----------|------|
-| `pending_load` | `unpaid` | 建单时写入 |
-| `delivering` | `unpaid` | 发车后不支付 |
-| `pending_pickup` | `unpaid` → `success` | 取货时支付或 0 元确认 |
-| `completed` | `success` | 取货完成 |
+| `PENDING_LOAD` | `unpaid` | 建单时写入 |
+| `DELIVERING` | `unpaid` | 发车后不支付 |
+| `PENDING_PICKUP` | `unpaid` / `paying` / `failed` / `success` | 取货时支付；`paying` 期间防重 |
+| `COMPLETED` | `success` | 取货完成 |
 
 ### 3.3 用户侧
 
@@ -145,42 +159,44 @@ flowchart TB
   match -->|0| err[提示未找到+装货指引]
   match -->|多条| sheet[居中弹窗选地址含姓名]
   match -->|1条| confirm[二次确认含收货人姓名]
-  sheet --> create[创建订单 status=pending_load]
+  sheet --> create[创建订单 status=PENDING_LOAD]
   confirm --> create
   create --> open[开门装货]
   open --> load[放入外卖]
   load --> close[3分钟倒计时关门发车]
   close --> photoLoad[关门前拍照]
-  photoLoad --> depart[status=delivering]
+  photoLoad --> depart[status=DELIVERING]
   open --> cancelBtn{取消订单?}
-  cancelBtn -->|是| cancelled[status=cancelled]
+  cancelBtn -->|是| CANCELLED[status=CANCELLED]
 ```
 
 ### 3.5 取货支付（含 0 元）
 
 ```mermaid
 flowchart TB
-  pickupEnter[进入取货页/待取货详情] --> code[输入手机号后四位]
+  pickupEnter[订单详情点取外卖或扫码进入取货页] --> code[输入手机号后四位]
   code --> valid{校验通过?}
   valid -->|否| codeErr[提示错误]
   valid -->|是| amt{amountFen}
-  amt -->|>0| payGw[调起支付]
+  amt -->|>0| paySubmit[写 payStatus=paying]
   amt -->|=0| directPaid[直接记 payStatus=success]
-  payGw --> paid{支付成功?}
-  paid -->|否| payErr[停留待支付]
-  paid -->|是| roomConfirm[确认房间信息]
+  paySubmit --> payGw[调起支付]
+  payGw --> paid{支付结果}
+  paid -->|成功| roomConfirm[确认房间信息]
+  paid -->|失败| payFail[写 payStatus=failed]
+  payFail --> code
   directPaid --> roomConfirm
   roomConfirm --> doorOpen[开门]
   doorOpen --> photoPickup[开门后拍照]
   photoPickup --> doorClose[关门]
-  doorClose --> completed[订单 completed]
+  doorClose --> COMPLETED[订单 completed]
 ```
 
 ### 3.6 到站外呼
 
 ```mermaid
 flowchart TB
-  arrive[车辆到站回调] --> mark[订单 status=pending_pickup 写入 arrivedAt]
+  arrive[车辆到站回调] --> mark[订单 status=PENDING_PICKUP 写入 arrivedAt]
   mark --> outbound[立即外呼 recipientPhone]
   outbound --> callLog[记录 calledAt；失败不阻断取货]
 ```
@@ -189,11 +205,11 @@ flowchart TB
 
 ```mermaid
 flowchart TB
-  wait[待取货 pending_pickup] --> timer{10分钟内取货?}
+  wait[待取货 PENDING_PICKUP] --> timer{10分钟内取货?}
   timer -->|是| pickup[正常取货流程]
   timer -->|否| return[车辆自动返回起点]
   return --> notify[服务端收到回起点通知]
-  notify --> close[关联 pending_pickup/delivering 订单 timeout_closed]
+  notify --> close[关联 PENDING_PICKUP/DELIVERING 订单 TIMEOUT_CLOSED]
   close --> reason[closeReason=10分钟未取货，车辆已返回起点]
 ```
 
@@ -210,12 +226,12 @@ flowchart TB
 | 后台·小区列表·Banner | <ol><li>按小区 ID 配置租赁/外卖首页 Banner。</li><li>支持上传或 URL；JPG/PNG/JPEG/GIF；建议 750×320。</li></ol> | [admin/小区列表.html](../02-Prototype/admin/小区列表.html) |
 | 小程序·地址管理 | <ol><li><strong>始终展示用户全部地址</strong>；无地址时空态。</li><li>非当前小区标注「超出配送范围」；不可设默认。</li><li>增删改；仅本小区可设默认。</li></ol> | [takeout-address-list.html](../02-Prototype/demo/takeout-address-list.html) |
 | 小程序·新增/编辑地址 | <ol><li>小区下拉选择；新增默认带入首页小区。</li><li>楼栋/单元/房间级联。</li><li>保存前二次确认；陌生电话提示。</li></ol> | [takeout-address-edit.html](../02-Prototype/demo/takeout-address-edit.html) |
-| 小程序·骑手扫码装货 | <ol><li>输入顾客手机后四位；输入区下方展示「我是用户」链至外卖首页。</li><li>0 条：报错+指引；多条：居中弹窗选地址（含<strong>收货人姓名</strong>）后「确认开门」；1 条：二次确认（含姓名）。</li><li>匹配成功即创建 <code>pending_load</code> 订单。</li><li>开门后 3 分钟倒计时关门发车；文案链「机器人门未打开？重新开门」（二次确认）；「订单有误？取消配送订单」（二次确认）；附客服电话。</li><li>完成页：订单号可复制；文案链「货物装错了？点击取消任务」；「车辆未启动？联系客服」。</li><li>三屏装货引导轮播。</li></ol> | [vehicle-load.html](../02-Prototype/demo/vehicle-load.html) |
-| 小程序·配送中扫码 | <ol><li>标题「配送中」；展示当前订单号与配送状态。</li><li>展示无人车业务介绍：<strong>服务优势</strong>（不用下楼、快速送达等）与<strong>使用流程</strong>（绑定地址 → 备注配送码 → 骑手装货 → 开门取货）。</li><li>提供「我要取外卖」「返回首页」入口。</li><li><strong>不包含</strong>提前取出入口；<strong>不展示</strong>配送说明（取货时限等订单履约提示）。</li></ol> | [vehicle-load.html?demoStatus=delivering](../02-Prototype/demo/vehicle-load.html?sn=YF001&demoStatus=delivering) |
+| 小程序·骑手扫码装货 | <ol><li>输入顾客手机后四位；页面最下方展示「我是用户」链至外卖首页。</li><li>0 条：报错+指引；多条：居中弹窗选地址（含<strong>收货人姓名</strong>）后「确认开门」；1 条：二次确认（含姓名）。</li><li>匹配成功即创建 <code>PENDING_LOAD</code> 订单。</li><li>开门后 3 分钟倒计时关门发车；文案链「机器人门未打开？重新开门」（二次确认）；「订单有误？取消配送订单」（二次确认）；附客服电话。</li><li>完成页：订单号可复制；文案链「货物装错了？点击取消任务」；「车辆未启动？联系客服」。</li><li>底部装货引导轮播（无「我知道了」按钮）。</li></ol> | [vehicle-load.html](../02-Prototype/demo/vehicle-load.html) |
+| 小程序·配送中扫码 | <ol><li>标题「配送中」；展示当前订单号与配送状态。</li><li>展示无人车业务介绍：<strong>服务优势</strong>与<strong>使用流程</strong>。</li><li>底部仅保留「用机器人取外卖」入口，跳转外卖首页。</li><li><strong>不包含</strong>提前取出入口。</li></ol> | [vehicle-load.html?demoStatus=DELIVERING](../02-Prototype/demo/vehicle-load.html?sn=YF001&demoStatus=DELIVERING) |
 | 小程序·外卖订单列表 | <ol><li>独立页面，仅展示 <code>businessType=takeout</code> 订单。</li><li>状态 Tab：全部、进行中、已完成、已取消。</li></ol> | [takeout-orders.html](../02-Prototype/demo/takeout-orders.html) |
 | 小程序·租赁订单列表 | <ol><li>独立页面，仅展示租赁订单。</li></ol> | [rental-orders.html](../02-Prototype/demo/rental-orders.html) |
-| 小程序·外卖订单详情 | <ol><li>待装货/配送中/待取货/已完成/已取消/超时关闭。</li><li>展示订单金额、订单状态、收货人姓名与手机、开门码。</li><li>待取货：须<strong>输入开门码</strong> → 支付（0 元直接确认）→ 开门。</li><li><strong>不包含</strong>配送中提前取出。</li></ol> | [takeout-detail.html](../02-Prototype/demo/takeout-detail.html) |
-| 小程序·扫码取货 | <ol><li>输码 → 支付（0 元免收银台）→ 确认房间 → 开门 → 关门完成。</li></ol> | [vehicle-pickup.html](../02-Prototype/demo/vehicle-pickup.html) |
+| 小程序·外卖订单详情 | <ol><li>待装货/配送中/待取货/已完成/已取消/超时关闭。</li><li>展示订单金额、订单状态、收货人姓名与手机、开门码。</li><li>待取货：展示「取外卖」按钮，跳转独立取货页（<strong>不在详情页输入开门码</strong>）。</li><li><strong>不包含</strong>配送中提前取出。</li></ol> | [takeout-detail.html](../02-Prototype/demo/takeout-detail.html) |
+| 小程序·扫码取货 | <ol><li>输码校验 → 支付（0 元免收银台）→ 确认房间 → 开门 → 关门完成。</li><li>开门后展示<strong>已支付</strong>、订单号可复制、异常引导文案链。</li></ol> | [vehicle-pickup.html](../02-Prototype/demo/vehicle-pickup.html) |
 | 后台·设备模式设置 | <ol><li>外卖单价 0～999.99 元。</li><li>服务时段、放置点必填。</li></ol> | [admin/设备列表.html](../02-Prototype/admin/设备列表.html) |
 | B 端·工作台·运营模式 | <ol><li>与后台字段一致，含 0 元与服务时段。</li></ol> | [workbench/vehicles.html](../02-Prototype/demo/workbench/vehicles.html) |
 | 后台·C 端用户 | <ol><li>列表：昵称、手机号、租赁/外卖订单数（非取消）、地址数量、注册时间、最近下单时间。</li><li>详情：基础信息、收货地址明细；下单记录拆为<strong>租赁订单 / 外卖订单</strong> 两个 Tab。</li></ol> | [admin/C端用户.html](../02-Prototype/admin/C端用户.html) |
@@ -254,12 +270,12 @@ flowchart TB
 
 | status | 说明 | 触发条件 |
 |--------|------|----------|
-| `pending_load` | 待装货 | 骑手输码匹配地址成功 |
-| `delivering` | 配送中 | 装货关门发车 |
-| `pending_pickup` | 待取货 | 车辆到站 |
-| `completed` | 已完成 | 取货关门 |
-| `cancelled` | 已取消 | 待装货阶段骑手/后台取消 |
-| `timeout_closed` | 超时关闭 | 10 分钟未取货且车辆回起点 |
+| `PENDING_LOAD` | 待装货 | 骑手输码匹配地址成功 |
+| `DELIVERING` | 配送中 | 装货关门发车 |
+| `PENDING_PICKUP` | 待取货 | 车辆到站 |
+| `COMPLETED` | 已完成 | 取货关门 |
+| `CANCELLED` | 已取消 | 待装货阶段骑手/后台取消 |
+| `TIMEOUT_CLOSED` | 超时关闭 | 10 分钟未取货且车辆回起点 |
 
 ### 5.4 订单字段（关键）
 
@@ -277,7 +293,8 @@ flowchart TB
 | arrivedAt | datetime | 车辆到站时写入 |
 | calledAt | datetime | 到站外呼时间（可选） |
 | amountFen | integer | 装货车辆 `perDeliveryPrice` 快照；**可为 0** |
-| payStatus | enum | `unpaid` / `success` |
+| payStatus | enum | `unpaid` / `paying` / `failed` / `success` |
+| payingAt | datetime | 进入支付中时间（可选） |
 | paidAt | datetime | 支付成功或 0 元确认时间 |
 | openCode | string | 快照用户开门码 |
 | vehicleSn | string | 装货车辆 SN |
@@ -296,8 +313,11 @@ flowchart TB
 |--------|------|
 | 配置来源 | 装货车辆外卖模式 `perDeliveryPrice = 0` |
 | 订单创建时 | `amountFen = 0`，`payStatus = unpaid` |
-| 取货交互 | 0 元主按钮「确认开门」；**不拉起收银台** |
-| 支付落库 | 用户确认后写 `payStatus=success`、`paidAt=now` |
+| 取货交互 | 0 元主按钮「验证并确认」；**不拉起收银台** |
+| 非 0 元取货 | 校验开门码通过后写 `payStatus=paying` 并调起支付；**支付中不可重复提交** |
+| 支付成功 | 写 `payStatus=success`、`paidAt=now` |
+| 支付失败 | 写 `payStatus=failed`；允许用户重新支付 |
+| 支付落库 | 0 元确认或非 0 元回调成功后写 `success` |
 | 退款 | 0 元成功订单不可退款；后台按钮禁用 |
 | 非 0 元 | 须走真实支付；可按退款 PRD 退款 |
 
@@ -336,7 +356,8 @@ flowchart TB
 | 装货·重新开门 | 文字链 + 居中确认 | 文案「机器人门未打开？重新开门」；确认后再次下发开门指令 |
 | 装货·取消配送 | 文字链 + 居中确认 | 文案「订单有误？取消配送订单」；说明异常场景；附客服电话 |
 | 装货·完成页提示 | 页面内提示区 | 无标题；「货物装错了？取消任务」文字链（二次确认）；「车辆未启动？联系客服」电话链；订单号可复制 |
-| 取货开门前 | 居中确认房间 | 须先校验开门码 |
+| 取货开门前 | 居中确认房间 | 须先校验开门码并完成支付 |
+| 取货·开门后提示 | 页面内提示区 | 「机器人门未打开？重新开门」文字链；「取货有问题？联系客服」电话链；展示已支付与订单号可复制 |
 | 全部弹窗 | 手机预览区内居中 | 蒙层不超出 phone-shell |
 
 ### 5.10 提示文案（定稿）
@@ -355,6 +376,12 @@ flowchart TB
 
 > 服务优势：不用下楼送至房间门口、平均 3 分钟送达、全程无接触、备注配送码即可  
 > 使用流程：绑定地址 → 备注配送码 → 骑手装货 → 开门取货
+
+**取货开门后提示**：
+
+> 支付状态：已支付  
+> 机器人门未打开？重新开门（文字链，二次确认）  
+> 取货有问题？请联系客服 {customerServicePhone} 处理
 
 **超时关闭日志 remark**：
 
@@ -376,38 +403,39 @@ flowchart TB
 
 | 步骤 | 逻辑 |
 |------|------|
-| 1 | 扫描车身码进入 `vehicle-load`；输入区下方「我是用户」→ `takeout-home.html` |
+| 1 | 扫描车身码进入 `vehicle-load`；页面最下方「我是用户」→ `takeout-home.html` |
 | 2 | 输入 4 位尾号匹配地址 |
 | 3 | 0 条：toast + 三屏指引 |
-| 4 | 1 条/多条：弹窗含 `recipientName` → 匹配成功调用 `createTakeoutOrderOnCodeMatch` → `pending_load` |
+| 4 | 1 条/多条：弹窗含 `recipientName` → 匹配成功调用 `createTakeoutOrderOnCodeMatch` → `PENDING_LOAD` |
 | 5 | 开门装货；展示 3 分钟倒计时；文案链重新开门 / 取消配送订单 + 客服电话 |
-| 6 | 取消：`cancelTakeoutOrder`，仅 `pending_load` 可取消 |
-| 7 | 关门：关门前拍照 → `closeRiderLoadDoor` → `delivering` |
+| 6 | 取消：`cancelTakeoutOrder`，仅 `PENDING_LOAD` 可取消 |
+| 7 | 关门：关门前拍照 → `closeRiderLoadDoor` → `DELIVERING` |
 | 8 | 完成页：订单号可复制；提示区文案链「取消任务」「联系客服」 |
 
 ### 6.4 取货与支付
 
 | 步骤 | 逻辑 |
 |------|------|
-| 1 | 订单 `pending_pickup` 进入取货页或详情页 |
-| 2 | **须输入 4 位开门码**并校验 |
-| 3 | `amountFen > 0`：拉起支付；`= 0`：直接 success |
-| 4 | 确认房间 → 开门 → 开门后拍照 → 关门 → `completed` |
+| 1 | 订单 `PENDING_PICKUP`：详情页点「取外卖」或扫车身码进入取货页 |
+| 2 | 输入 4 位开门码并校验；校验通过后**立即**进入支付（0 元直接确认） |
+| 3 | 支付成功后确认房间 → 开门 → 开门后拍照 |
+| 4 | 开门后页展示**已支付**、订单号可复制、异常引导文案 |
+| 5 | 关门 → `COMPLETED` |
 
 ### 6.5 配送中扫码
 
 | 步骤 | 逻辑 |
 |------|------|
-| 1 | 扫车身码且订单 `delivering` → 展示业务介绍页 |
+| 1 | 扫车身码且订单 `DELIVERING` → 展示业务介绍页 |
 | 2 | 页面含服务优势与使用流程四步，供配送途中他人扫码了解 |
-| 3 | 提供「我要取外卖」「返回首页」入口 |
-| 4 | **不提供**提前取出入口；**不展示**订单履约类配送说明 |
+| 3 | 提供「用机器人取外卖」入口，跳转外卖首页 |
+| 4 | **不提供**提前取出入口 |
 
 ### 6.6 到站外呼
 
 | 步骤 | 逻辑 |
 |------|------|
-| 1 | 车辆到站 → `status=pending_pickup`，写入 `arrivedAt` |
+| 1 | 车辆到站 → `status=PENDING_PICKUP`，写入 `arrivedAt` |
 | 2 | 立即外呼 `recipientPhone`；写入 `calledAt` |
 | 3 | 外呼失败：中性记录，不阻断用户取货 |
 
@@ -415,10 +443,10 @@ flowchart TB
 
 | 步骤 | 逻辑 |
 |------|------|
-| 1 | `pending_pickup` 停留 10 分钟未取货 |
+| 1 | `PENDING_PICKUP` 停留 10 分钟未取货 |
 | 2 | 车辆自动返回起点 |
-| 3 | 服务端收到回起点通知 → 关联订单 `timeout_closed` |
-| 4 | 适用：`pending_pickup` 或仍在途的 `delivering`（异常未取） |
+| 3 | 服务端收到回起点通知 → 关联订单 `TIMEOUT_CLOSED` |
+| 4 | 适用：`PENDING_PICKUP` 或仍在途的 `DELIVERING`（异常未取） |
 
 ### 6.8 后台与 B 端
 
@@ -443,8 +471,8 @@ flowchart TB
 | E6 | 0 元订单申请退款 | 拦截：「0 元订单不支持退款」 |
 | E7 | 重复关门发车 | 幂等或提示已有进行中订单 |
 | E8 | 服务时段外装货 | 本期可不硬拦截 |
-| E9 | 待装货取消 | 仅 `pending_load` 可取消；释放车辆占用 |
-| E10 | 超时关闭 | `timeout_closed`；写 `closeReason` |
+| E9 | 待装货取消 | 仅 `PENDING_LOAD` 可取消；释放车辆占用 |
+| E10 | 超时关闭 | `TIMEOUT_CLOSED`；写 `closeReason` |
 | E11 | 已发车未装货 | 完成页「取消任务」文字链 + 客服电话链 |
 | E12 | 外呼失败 | 记录日志；不阻断取货主流程 |
 
@@ -460,9 +488,9 @@ flowchart TB
 | AC-YF-003A | 地址管理全量展示；超出配送范围标签 |
 | AC-YF-003B | 我的页有地址管理入口 |
 | AC-YF-004 | 装货弹窗展示收货人姓名；多地址一步确认 |
-| AC-YF-005 | 输码匹配后创建 `pending_load`；关门发车转 `delivering` |
+| AC-YF-005 | 输码匹配后创建 `PENDING_LOAD`；关门发车转 `DELIVERING` |
 | AC-YF-006 | 待取货：非 0 元走支付；0 元免收银台 |
-| AC-YF-007 | 取货关门后 `completed` |
+| AC-YF-007 | 取货关门后 `COMPLETED` |
 | AC-YF-008 | 后台/B 端可配置 0 元与服务时段 |
 | AC-YF-009 | 装货页三屏引导文案正确 |
 | AC-YF-010 | 租赁首页 Banner + 车辆列表 |
@@ -478,11 +506,11 @@ flowchart TB
 | AC-YF-021 | 外卖/租赁订单独立列表页 |
 | AC-YF-022 | 后台订单详情展示装货/取货履约照片 |
 | AC-YF-023 | 用户详情下单记录双 Tab |
-| AC-YF-024 | 到站 `pending_pickup` 立即外呼收货人 |
-| AC-YF-025 | `pending_load` 可取消订单 |
-| AC-YF-026 | 待取货详情页取件须输入开门码 |
-| AC-YF-027 | 状态机含支付状态流转说明 |
-| AC-YF-028 | 10 分钟未取货回起点后订单 `timeout_closed` |
+| AC-YF-024 | 到站 `PENDING_PICKUP` 立即外呼收货人 |
+| AC-YF-025 | `PENDING_LOAD` 可取消订单 |
+| AC-YF-026 | 待取货详情页「取外卖」跳转取货页；取货页校验开门码后支付再开门 |
+| AC-YF-027 | 状态机含支付状态 `unpaid`/`paying`/`failed`/`success` 及防重说明 |
+| AC-YF-028 | 10 分钟未取货回起点后订单 `TIMEOUT_CLOSED` |
 
 ---
 
@@ -490,7 +518,8 @@ flowchart TB
 
 | 版本 | 日期 | 作者 | 变更内容 |
 |------|------|------|----------|
-| v2.8 | 2026-08-18 | 产品团队 | 需求评审 14 项：建单前移至 pending_load、移除提前取出、3 分钟倒计时、装货取消/客服、履约拍照、订单拆分、外呼、超时关闭等 |
+| v2.9 | 2026-08-18 | 产品团队 | 订单状态枚举统一为大写：PENDING_LOAD / DELIVERING / PENDING_PICKUP / COMPLETED / CANCELLED / TIMEOUT_CLOSED |
+| v2.8 | 2026-08-18 | 产品团队 | 需求评审 14 项：建单前移至 PENDING_LOAD、移除提前取出、3 分钟倒计时、装货取消/客服、履约拍照、订单拆分、外呼、超时关闭等 |
 | v2.7 | 2026-08-17 | 董晨阳 | Demo 默认已登录；侧栏增无外卖服务入口；后台 C 端用户管理 |
 | v2.6 | 2026-08-14 | 董晨阳 | 扩充分模块说明与异常表；明确 0 元付及不可退款 |
 | v2.5 | 2026-08-14 | 董晨阳 | 范围表；无服务空态；地址全量；待命卡片 |

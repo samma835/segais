@@ -56,13 +56,13 @@ function markSubscribeDismissed(orderNo) {
 
 function shouldPromptSubscribe(order) {
   if (isOrderSubscribed(order.orderNo) || isSubscribeDismissed(order.orderNo)) return false;
-  return ['pending_load', 'delivering', 'pending_pickup'].indexOf(order.status) >= 0;
+  return ['PENDING_LOAD', 'DELIVERING', 'PENDING_PICKUP'].indexOf(order.status) >= 0;
 }
 
 function tryShowSubscribeModal(order, force) {
   if (subscribeModalOpen) return;
   if (!force && !shouldPromptSubscribe(order)) return;
-  if (force && ['pending_load', 'delivering', 'pending_pickup'].indexOf(order.status) < 0) return;
+  if (force && ['PENDING_LOAD', 'DELIVERING', 'PENDING_PICKUP'].indexOf(order.status) < 0) return;
 
   subscribeModalOpen = true;
   setTimeout(function () {
@@ -102,7 +102,7 @@ function buildCountdownNoticeHtml(order) {
       '</div></div>'
     );
   }
-  if (order.status === 'pending_load') {
+  if (order.status === 'PENDING_LOAD') {
     var departRemain = getRemainingMs(getDepartDeadline(order));
     return (
       '<div class="detail-notice-bar">' +
@@ -233,7 +233,7 @@ function getDemoRentalOrder(status) {
       status: 'pending_pay',
       createdAt: new Date(now - 120000).toISOString(),
     },
-    pending_load: {
+    PENDING_LOAD: {
       orderNo: 'RO20260612010',
       communityId: 'c1',
       vehicleId: 'v1',
@@ -243,13 +243,13 @@ function getDemoRentalOrder(status) {
       itemType: 'express',
       billingType: 'per_use',
       amount: 1,
-      status: 'pending_load',
+      status: 'PENDING_LOAD',
       createdAt: new Date(now - 300000).toISOString(),
       paidAt: new Date(now - 240000).toISOString(),
       payNo: '42000019062024123456789012',
       payStatus: 'success',
     },
-    delivering: {
+    DELIVERING: {
       orderNo: 'RO20260612001',
       communityId: 'c1',
       vehicleId: 'v2',
@@ -259,14 +259,14 @@ function getDemoRentalOrder(status) {
       itemType: 'express',
       billingType: 'per_use',
       amount: 1,
-      status: 'delivering',
+      status: 'DELIVERING',
       createdAt: new Date(now - 3600000).toISOString(),
       paidAt: new Date(now - 3500000).toISOString(),
       payNo: '42000019062024125678901234',
       payStatus: 'success',
       departedAt: new Date(now - 300000).toISOString(),
     },
-    pending_pickup: {
+    PENDING_PICKUP: {
       orderNo: 'RO20260612003',
       communityId: 'c1',
       vehicleId: 'v1',
@@ -276,7 +276,7 @@ function getDemoRentalOrder(status) {
       itemType: 'fresh',
       billingType: 'per_use',
       amount: 1,
-      status: 'pending_pickup',
+      status: 'PENDING_PICKUP',
       createdAt: new Date(now - 1800000).toISOString(),
       paidAt: new Date(now - 1700000).toISOString(),
       payNo: '42000019062024124567890123',
@@ -284,7 +284,7 @@ function getDemoRentalOrder(status) {
       departedAt: new Date(now - 600000).toISOString(),
       arrivedAt: new Date(now - 120000).toISOString(),
     },
-    completed: {
+    COMPLETED: {
       orderNo: 'RO20260611008',
       communityId: 'c1',
       vehicleId: 'v1',
@@ -294,14 +294,14 @@ function getDemoRentalOrder(status) {
       itemType: 'takeout',
       billingType: 'per_use',
       amount: 1,
-      status: 'completed',
+      status: 'COMPLETED',
       createdAt: new Date(now - 86400000).toISOString(),
       paidAt: new Date(now - 86300000).toISOString(),
       payNo: '42000019062024120000111111',
       payStatus: 'success',
       completedAt: new Date(now - 82800000).toISOString(),
     },
-    cancelled: {
+    CANCELLED: {
       orderNo: 'RO20260611002',
       communityId: 'c1',
       vehicleId: 'v1',
@@ -311,7 +311,7 @@ function getDemoRentalOrder(status) {
       itemType: 'medicine',
       billingType: 'per_use',
       amount: 1,
-      status: 'cancelled',
+      status: 'CANCELLED',
       createdAt: new Date(now - 7200000).toISOString(),
       paidAt: new Date(now - 7000000).toISOString(),
       payNo: '42000019062024129876543210',
@@ -321,7 +321,7 @@ function getDemoRentalOrder(status) {
       refundStatus: 'refunded',
       refundedAt: new Date(now - 6400000).toISOString(),
     },
-    timeout_closed: {
+    TIMEOUT_CLOSED: {
       orderNo: 'RO20260610005',
       communityId: 'c1',
       vehicleId: 'v1',
@@ -331,7 +331,7 @@ function getDemoRentalOrder(status) {
       itemType: 'express',
       billingType: 'per_use',
       amount: 1,
-      status: 'timeout_closed',
+      status: 'TIMEOUT_CLOSED',
       createdAt: new Date(now - 5400000).toISOString(),
       paidAt: new Date(now - 5200000).toISOString(),
       payNo: '42000019062024121111222233',
@@ -340,7 +340,7 @@ function getDemoRentalOrder(status) {
       closeReason: '30 分钟内未发车，订单已自动关闭',
     },
   };
-  return Object.assign({}, map[status] || map.pending_load);
+  return Object.assign({}, map[status] || map.PENDING_LOAD);
 }
 
 function getItemTypeLabel(itemType) {
@@ -352,12 +352,12 @@ function getItemTypeLabel(itemType) {
 
 function getDetailNavId(status) {
   if (status === 'pending_pay') return 'rental-detail-pay';
-  if (status === 'pending_load') return 'rental-detail-load';
-  if (status === 'delivering') return 'rental-detail-delivering';
-  if (status === 'pending_pickup') return 'rental-detail-pickup';
-  if (status === 'completed') return 'rental-detail-done';
-  if (status === 'cancelled') return 'rental-detail-cancelled';
-  if (status === 'timeout_closed') return 'rental-detail-timeout';
+  if (status === 'PENDING_LOAD') return 'rental-detail-load';
+  if (status === 'DELIVERING') return 'rental-detail-delivering';
+  if (status === 'PENDING_PICKUP') return 'rental-detail-pickup';
+  if (status === 'COMPLETED') return 'rental-detail-done';
+  if (status === 'CANCELLED') return 'rental-detail-cancelled';
+  if (status === 'TIMEOUT_CLOSED') return 'rental-detail-timeout';
   return 'rental-detail-load';
 }
 
@@ -400,7 +400,7 @@ function confirmPickup(order) {
     confirmText: '确认完成',
     cancelText: '再想想',
     onConfirm: function () {
-      order.status = 'completed';
+      order.status = 'COMPLETED';
       order.completedAt = new Date().toISOString();
       order.pickupType = 'manual';
       Store.upsertOrder(order);
@@ -416,7 +416,7 @@ function confirmCancelOrder(order, message, onDone) {
     confirmText: '确认取消',
     cancelText: '再想想',
     onConfirm: function () {
-      order.status = 'cancelled';
+      order.status = 'CANCELLED';
       order.cancelledAt = new Date().toISOString();
       if (order.paidAt) {
         order.refundStatus = 'refunding';
@@ -424,13 +424,13 @@ function confirmCancelOrder(order, message, onDone) {
       }
       Store.upsertOrder(order);
       if (onDone) onDone();
-      else location.href = 'orders.html';
+      else location.href = 'orders.html?biz=rental';
     },
   });
 }
 
 function autoCloseOrder(order, reason) {
-  order.status = 'timeout_closed';
+  order.status = 'TIMEOUT_CLOSED';
   order.closedAt = new Date().toISOString();
   order.closeReason = reason;
   Store.upsertOrder(order);
@@ -441,8 +441,8 @@ function autoCloseOrder(order, reason) {
 
 /** Demo：模拟车辆返站 MQTT 回调，订单尚未完成时置为已完成 */
 function completeOrderOnVehicleReturned(order) {
-  if (order.status !== 'pending_pickup') return;
-  order.status = 'completed';
+  if (order.status !== 'PENDING_PICKUP') return;
+  order.status = 'COMPLETED';
   order.completedAt = new Date().toISOString();
   order.pickupType = 'auto_return';
   Store.upsertOrder(order);
@@ -452,7 +452,7 @@ function completeOrderOnVehicleReturned(order) {
 }
 
 function scheduleVehicleAutoReturn(order) {
-  if (order.status !== 'pending_pickup' || !order.arrivedAt) return;
+  if (order.status !== 'PENDING_PICKUP' || !order.arrivedAt) return;
   var remain = getRemainingMs(getPickupAutoReturnDeadline(order));
   if (remain <= 0) {
     completeOrderOnVehicleReturned(order);
@@ -467,11 +467,11 @@ function getOrderStepIndex(order) {
   var byStatus = {
     pending_pay: 0,
     paying: 0,
-    pending_load: 1,
+    PENDING_LOAD: 1,
     pending_depart: 1,
-    delivering: 2,
-    pending_pickup: 3,
-    completed: 4,
+    DELIVERING: 2,
+    PENDING_PICKUP: 3,
+    COMPLETED: 4,
   };
   if (byStatus[order.status] != null) return byStatus[order.status];
   if (order.completedAt) return 4;
@@ -482,10 +482,10 @@ function getOrderStepIndex(order) {
 }
 
 function buildStepsHtml(order) {
-  if (order.status === 'cancelled' || order.status === 'timeout_closed') return '';
+  if (order.status === 'CANCELLED' || order.status === 'TIMEOUT_CLOSED') return '';
   var stepLabels = ['支付', '装货', '配送', '取货', '完成'];
   var curIdx = getOrderStepIndex(order);
-  var allDone = order.status === 'completed';
+  var allDone = order.status === 'COMPLETED';
   var stepsHtml = '<div class="steps steps-5">';
   for (var i = 0; i < stepLabels.length; i++) {
     var cls = allDone ? 'done' : i < curIdx ? 'done' : i === curIdx ? 'active' : '';
@@ -498,7 +498,7 @@ function buildStepsHtml(order) {
 
 function bindDetailTimers(order) {
   clearDetailTimer();
-  var timerStatuses = ['pending_pay', 'pending_load'];
+  var timerStatuses = ['pending_pay', 'PENDING_LOAD'];
   if (timerStatuses.indexOf(order.status) < 0) return;
 
   detailTimer = setInterval(function () {
@@ -510,7 +510,7 @@ function bindDetailTimers(order) {
       return;
     }
 
-    if (order.status === 'pending_load') {
+    if (order.status === 'PENDING_LOAD') {
       var refundRemain = getRemainingMs(getCancelRefundDeadline(order));
       var departRemain = getRemainingMs(getDepartDeadline(order));
       var departCountEl = document.getElementById('depart-countdown');
@@ -524,7 +524,7 @@ function bindDetailTimers(order) {
     }
   }, 1000);
 
-  if (order.status === 'pending_pickup') {
+  if (order.status === 'PENDING_PICKUP') {
     scheduleVehicleAutoReturn(order);
   }
 }
@@ -554,7 +554,7 @@ function renderRentalDetail(order, renderOpt) {
       icon: 'loading-outlined',
       actions: '<button class="btn btn-ghost btn-block" disabled>支付处理中</button>',
     },
-    pending_load: {
+    PENDING_LOAD: {
       title: '待装货发车',
       sub:
         '无人车已抵达' +
@@ -581,22 +581,22 @@ function renderRentalDetail(order, renderOpt) {
       icon: 'export-outlined',
       actions: '<button class="btn btn-ghost btn-block" disabled>等待车辆离站</button>',
     },
-    delivering: {
+    DELIVERING: {
       title: '配送中',
       sub: '机器人正在前往送达终点，到达后将通知您取货（配送时长因路况而异）',
       icon: 'car-outlined',
       actions:
         '<button class="btn btn-mint btn-block" id="btn-pickup" style="margin-bottom:8px">取货完成</button>' +
-        '<a href="orders.html" class="btn btn-ghost btn-block">返回订单列表</a>',
+        '<a href="orders.html?biz=rental" class="btn btn-ghost btn-block">返回订单列表</a>',
     },
-    pending_pickup: {
+    PENDING_PICKUP: {
       title: '物品已送达',
       sub:
         '机器人已在门口等待，请尽快取货。<strong class="status-hero-warn">车辆将在门口等待 10 分钟后自动返回出发点</strong>；点击「取货完成」可立即返航',
       icon: 'bell-outlined',
       actions: '<button class="btn btn-mint btn-block" id="btn-pickup">取货完成</button>',
     },
-    completed: {
+    COMPLETED: {
       title: '订单已完成',
       sub: '配送费 ¥' + Number(order.amount).toFixed(2) + ' · 感谢使用',
       icon: 'check-circle-outlined',
@@ -604,7 +604,7 @@ function renderRentalDetail(order, renderOpt) {
         '<a href="home.html" class="btn btn-sky" style="flex:1">返回首页</a>' +
         '<a href="rental-create.html?vehicleId=v1" class="btn btn-mint" style="flex:1">再来一单</a>',
     },
-    cancelled: {
+    CANCELLED: {
       title: '订单已取消',
       sub: order.cancelledAt
         ? '取消时间：' + new Date(order.cancelledAt).toLocaleString('zh-CN', { hour12: false }) + '。' +
@@ -616,31 +616,31 @@ function renderRentalDetail(order, renderOpt) {
         : '订单已关闭',
       icon: 'close-circle-outlined',
       actions:
-        '<a href="orders.html" class="btn btn-ghost btn-block" style="margin-bottom:8px">返回订单列表</a>' +
+        '<a href="orders.html?biz=rental" class="btn btn-ghost btn-block" style="margin-bottom:8px">返回订单列表</a>' +
         '<a href="home.html" class="btn btn-mint btn-block">返回首页</a>',
     },
-    timeout_closed: {
+    TIMEOUT_CLOSED: {
       title: '订单已超时关闭',
       sub: (order.closeReason || '支付超时或长时间未操作') +
         (order.closedAt ? ' · ' + new Date(order.closedAt).toLocaleString('zh-CN', { hour12: false }) : ''),
       icon: 'clock-circle-outlined',
       actions:
-        '<a href="orders.html" class="btn btn-ghost btn-block" style="margin-bottom:8px">返回订单列表</a>' +
+        '<a href="orders.html?biz=rental" class="btn btn-ghost btn-block" style="margin-bottom:8px">返回订单列表</a>' +
         '<a href="home.html" class="btn btn-mint btn-block">返回首页重新下单</a>',
     },
   };
 
-  var cfg = statusConfig[order.status] || statusConfig.pending_load;
+  var cfg = statusConfig[order.status] || statusConfig.PENDING_LOAD;
   var departure = order.departureText || Store.getDepartureLabel(order.communityId || 'c1');
   var itemLabel = getItemTypeLabel(order.itemType);
   var heroCls = 'status-hero mint status-hero-row';
-  if (order.status === 'cancelled' || order.status === 'timeout_closed') {
+  if (order.status === 'CANCELLED' || order.status === 'TIMEOUT_CLOSED') {
     heroCls = 'status-hero status-hero-row status-hero-muted';
   }
 
   document.getElementById('page-root').innerHTML =
     '<div class="nav-bar fresh">' +
-    '<a class="nav-back" href="orders.html">' + antIcon('left-outlined', 20) + '</a>' +
+    '<a class="nav-back" href="orders.html?biz=rental">' + antIcon('left-outlined', 20) + '</a>' +
     '<span class="nav-title">订单详情</span></div>' +
     '<div class="section">' +
     stepsHtml +
@@ -701,7 +701,7 @@ function renderRentalDetail(order, renderOpt) {
       Store.upsertOrder(order);
       renderRentalDetail(order);
       setTimeout(function () {
-        order.status = 'pending_load';
+        order.status = 'PENDING_LOAD';
         order.paidAt = new Date().toISOString();
         order.payNo = ensurePayTransactionId(order);
         order.payStatus = 'success';
@@ -727,7 +727,7 @@ function renderRentalDetail(order, renderOpt) {
       Store.upsertOrder(order);
       renderRentalDetail(order);
       setTimeout(function () {
-        order.status = 'delivering';
+        order.status = 'DELIVERING';
         order.leftDepotAt = new Date().toISOString();
         Store.upsertOrder(order);
         renderRentalDetail(order);
@@ -749,14 +749,14 @@ function renderRentalDetail(order, renderOpt) {
   var pickupBtn = document.getElementById('btn-pickup');
   if (pickupBtn) {
     pickupBtn.addEventListener('click', function () {
-      if (order.status === 'delivering') {
+      if (order.status === 'DELIVERING') {
         showMobileConfirm({
           title: '确认取货完成',
           message: '车辆尚未到达，确定已取货？（适用于信号延迟）',
           confirmText: '确认完成',
           cancelText: '再想想',
           onConfirm: function () {
-            order.status = 'completed';
+            order.status = 'COMPLETED';
             order.completedAt = new Date().toISOString();
             order.pickupType = 'manual_early';
             Store.upsertOrder(order);
@@ -792,9 +792,9 @@ function initRentalDetailPage() {
   if (!order) {
     document.getElementById('page-root').innerHTML =
       '<div class="nav-bar fresh">' +
-      '<a class="nav-back" href="orders.html">' + antIcon('left-outlined', 20) + '</a>' +
+      '<a class="nav-back" href="orders.html?biz=rental">' + antIcon('left-outlined', 20) + '</a>' +
       '<span class="nav-title">订单详情</span></div>' +
-      '<div class="empty-state"><p>订单不存在</p><a href="orders.html" class="btn btn-mint" style="margin-top:12px">返回订单列表</a></div>';
+      '<div class="empty-state"><p>订单不存在</p><a href="orders.html?biz=rental" class="btn btn-mint" style="margin-top:12px">返回订单列表</a></div>';
     return;
   }
 
