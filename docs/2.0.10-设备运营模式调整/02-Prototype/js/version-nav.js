@@ -1,4 +1,4 @@
-/** 本版本原型统一侧栏 · 设备运营模式-20260805 */
+/** 本版本原型统一侧栏 · 2.0.10-设备运营模式调整 */
 
 function versionNavZone() {
   var path = window.location.pathname || '';

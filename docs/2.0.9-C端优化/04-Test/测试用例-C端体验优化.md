@@ -6,8 +6,8 @@
 | **最后更新** | 2026-07-27 |
 | **作者** | 董晨阳 |
 | **状态** | 待审核 |
-| **关联 PRD** | [PRD-C端体验优化.md](PRD-C端体验优化.md) |
-| **原型** | [../prototype/demo/index.html](../prototype/demo/index.html) |
+| **关联 PRD** | [PRD-C端体验优化.md](../01-PRD/PRD-C端体验优化.md) |
+| **原型** | [../02-Prototype/demo/index.html](../02-Prototype/demo/index.html) |
 
 ---
 

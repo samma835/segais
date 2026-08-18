@@ -6,8 +6,8 @@
 | **最后更新** | 2026-07-14 |
 | **作者** | 董晨阳 |
 | **状态** | 待审核 |
-| **关联文档** | [一期 PRD · §5.2.1 小区选择](../../C端小程序改造-20260612/docs/PRD-C端共享运力小程序改造.md)；[接口契约-选择小区定位.md](接口契约-选择小区定位.md)；[研发移交映射.md](研发移交映射.md) |
-| **交互原型** | [../prototype/demo/index.html](../prototype/demo/index.html) |
+| **关联文档** | 一期 PRD · §5.2.1 小区选择（C 端共享运力小程序改造，未纳入本仓库） |
+| **交互原型** | [../02-Prototype/demo/index.html](../02-Prototype/demo/index.html) |
 
 ---
 
@@ -36,7 +36,7 @@
 |--------------|
 | C 端选择小区页：进入主动定位、附近列表、上次选择展示、名称搜索 |
 | 服务端配置项 `communityMatchRadiusKm`（默认 5），用于附近匹配半径 |
-| 附近小区 / 名称搜索 REST 接口（见接口契约） |
+| 附近小区 / 名称搜索 REST 接口 |
 | 定位失败、拒绝授权、附近无小区等空态与引导文案 |
 
 ---
@@ -81,10 +81,10 @@ flowchart TB
 
 | 功能点 | 描述 | 截图 |
 |--------|------|------|
-| 小程序·选择小区·定位匹配 | <ol><li>进入页面后<strong>主动</strong>请求用户定位。</li><li>定位成功后，按服务端配置半径（默认 5 km，需要支持配置）筛选已经配置了价格的小区，按<strong>直线距离升序</strong>展示。</li><li>列表项展示：小区名、地址、距离文案、可租车辆数、按次单价；最近一项可标记「最近」。</li><li>半径文案可展示当前生效的 <code>radiusKm</code>。</li></ol> | [demo/community-select.html](../prototype/demo/community-select.html) |
+| 小程序·选择小区·定位匹配 | <ol><li>进入页面后<strong>主动</strong>请求用户定位。</li><li>定位成功后，按服务端配置半径（默认 5 km，需要支持配置）筛选已经配置了价格的小区，按<strong>直线距离升序</strong>展示。</li><li>列表项展示：小区名、地址、距离文案、可租车辆数、按次单价；最近一项可标记「最近」。</li><li>半径文案可展示当前生效的 <code>radiusKm</code>。</li></ol> | [demo/community-select.html](../02-Prototype/demo/community-select.html) |
 | 小程序·选择小区·上次选择 | <ol><li>存在上次/当前缓存小区时，列表中<strong>必须可见</strong>该小区。</li><li>若该小区已在附近列表内：行内打「上次选择」标签，不重复成组。</li><li>若不在附近列表内（含定位失败）：单独成组「上次选择」，可直接点选。</li></ol> | 同上 |
 | 小程序·选择小区·名称搜索 | <ol><li>顶部搜索框按小区名称关键词过滤。</li><li>搜索范围：全部配置了价格的小区，<strong>不受</strong>匹配半径限制。</li><li>有定位时可附带距离展示，但不按半径过滤。</li><li>有关键词时主区切换为搜索结果；清空后回到附近/上次选择视图。</li></ol> | 同上 |
-| 小程序·选择小区·定位失败 | <ol><li>拒绝授权或获取失败：附近列表空态，提示无法获取定位，并提供「去开启定位」引导。</li><li>仍展示上次选择（如有）。</li><li>用户可通过搜索选择全部已开通小区。</li></ol> | [demo/community-select.html?noLoc=1](../prototype/demo/community-select.html?noLoc=1) |
+| 小程序·选择小区·定位失败 | <ol><li>拒绝授权或获取失败：附近列表空态，提示无法获取定位，并提供「去开启定位」引导。</li><li>仍展示上次选择（如有）。</li><li>用户可通过搜索选择全部已开通小区。</li></ol> | [demo/community-select.html?noLoc=1](../02-Prototype/demo/community-select.html?noLoc=1) |
 | 小程序·选择小区·点选 | <ol><li>点选任意列表项写入用户当前小区（与一期 <code>PUT /users/me/community</code> 一致）。</li><li>写入成功后返回首页并刷新车辆列表（正式环境）；Demo 展示已选提示。</li></ol> | 同上 |
 
 ---
@@ -150,8 +150,6 @@ flowchart TB
 ---
 
 ## 6. 数据与接口约定
-
-接口路径、字段与错误码以 [接口契约-选择小区定位.md](接口契约-选择小区定位.md) 为准；与线上 Swagger 冲突时以 Swagger 为准。
 
 | 能力 | 接口摘要 |
 |------|----------|

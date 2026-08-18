@@ -6,8 +6,8 @@
 | **最后更新** | 2026-08-05 |
 | **作者** | 董晨阳 |
 | **状态** | 待审核 |
-| **关联文档** | 基线逻辑见 [C端体验优化-20260727](../C端体验优化-20260727/docs/PRD-C端体验优化.md)、[选择小区定位-20260714](../选择小区定位-20260714/docs/PRD-选择小区定位.md)；[接口契约-设备运营模式.md](接口契约-设备运营模式.md)；[研发移交映射.md](研发移交映射.md) |
-| **交互原型** | [../prototype/index.html](../prototype/index.html) |
+| **关联文档** | 基线逻辑见 [2.0.9-C端优化](../../2.0.9-C端优化/01-PRD/PRD-C端体验优化.md)、[2.0.8-小程序定位&优化](../../2.0.8-小程序定位&优化/01-PRD/PRD-选择小区定位.md) |
+| **交互原型** | [../02-Prototype/index.html](../02-Prototype/index.html) |
 
 ---
 
@@ -95,12 +95,12 @@ flowchart TD
 
 | 功能点 | 描述 | 截图 |
 |--------|------|------|
-| 后台·设备列表·运营模式列 | <ol><li>基于设备管理线上设备列表，保留全部既有筛选、列与操作。</li><li>整车新增列「运营模式」，展示已选模式标签（快递 / 用户租赁 / 外卖）。</li><li>未配置时展示「—」。</li></ol> | [admin/设备列表.html](../prototype/admin/设备列表.html) |
+| 后台·设备列表·运营模式列 | <ol><li>基于设备管理线上设备列表，保留全部既有筛选、列与操作。</li><li>整车新增列「运营模式」，展示已选模式标签（快递 / 用户租赁 / 外卖）。</li><li>未配置时展示「—」。</li></ol> | [admin/设备列表.html](../02-Prototype/admin/设备列表.html) |
 | 后台·设备列表·模式设置 | <ol><li>行操作增加「模式设置」，打开弹窗。</li><li>弹窗内三模式 Checkbox；<strong>停靠点单价嵌在「用户租赁」正下方</strong>；<strong>单次配送单价嵌在「外卖」正下方</strong>（见 §5.2）。</li><li>保存规则见 §5.3。</li></ol> | 同上 |
-| 后台·设备详情·运营模式 | <ol><li>页面结构对齐线上设备工作台：返回 + 标题（SN/名称）→ 实时状态四格（电量 / 网络 / 是否在途 / <strong>进行中模式</strong>）→ 当前配送任务 → 格口状态 → 报警信息 → 操作日志 → 组成部件。</li><li>原「无人车运营模式 + 切换」改为<strong>进行中模式</strong>（只读）+「模式设置」按钮（打开嵌套价格弹窗）。</li><li>实时状态下方展示已开通运营模式标签。</li></ol> | [admin/设备详情.html](../prototype/admin/设备详情.html) |
-| 小程序·无人车·运营模式设置 | <ol><li>工作台「无人车」页展示每车已选模式与价格。</li><li><strong>站点负责人</strong>可点击「设置运营模式」进入配置 Sheet。</li><li>非负责人只读，无编辑入口。</li><li>移除原「快递配送 / 用户租赁」运行时切换 Segment。</li></ol> | [demo/workbench/vehicles.html](../prototype/demo/workbench/vehicles.html) |
-| 小程序·首页·租赁车辆 | <ol><li>展示 <code>supportedBusinessModes</code> 含 <code>rental</code> 的车辆。</li><li>可租条件：<code>standby</code>、在线、无进行中租赁占用；<strong>不再</strong>因开通快递而整辆不可租。</li><li>「立即租赁」按钮展示该车停靠点单价。</li></ol> | [demo/home.html](../prototype/demo/home.html) |
-| 小程序·途径点下单·计费 | <ol><li>计费 <code>amount = vehicle.stopPointUnitPrice × stops.length</code>。</li><li>创建订单时校验车辆含 <code>rental</code> 且可租。</li></ol> | [demo/rental-create-waypoints.html](../prototype/demo/rental-create-waypoints.html) |
+| 后台·设备详情·运营模式 | <ol><li>页面结构对齐线上设备工作台：返回 + 标题（SN/名称）→ 实时状态四格（电量 / 网络 / 是否在途 / <strong>进行中模式</strong>）→ 当前配送任务 → 格口状态 → 报警信息 → 操作日志 → 组成部件。</li><li>原「无人车运营模式 + 切换」改为<strong>进行中模式</strong>（只读）+「模式设置」按钮（打开嵌套价格弹窗）。</li><li>实时状态下方展示已开通运营模式标签。</li></ol> | [admin/设备详情.html](../02-Prototype/admin/设备详情.html) |
+| 小程序·无人车·运营模式设置 | <ol><li>工作台「无人车」页展示每车已选模式与价格。</li><li><strong>站点负责人</strong>可点击「设置运营模式」进入配置 Sheet。</li><li>非负责人只读，无编辑入口。</li><li>移除原「快递配送 / 用户租赁」运行时切换 Segment。</li></ol> | [demo/workbench/vehicles.html](../02-Prototype/demo/workbench/vehicles.html) |
+| 小程序·首页·租赁车辆 | <ol><li>展示 <code>supportedBusinessModes</code> 含 <code>rental</code> 的车辆。</li><li>可租条件：<code>standby</code>、在线、无进行中租赁占用；<strong>不再</strong>因开通快递而整辆不可租。</li><li>「立即租赁」按钮展示该车停靠点单价。</li></ol> | [demo/home.html](../02-Prototype/demo/home.html) |
+| 小程序·途径点下单·计费 | <ol><li>计费 <code>amount = vehicle.stopPointUnitPrice × stops.length</code>。</li><li>创建订单时校验车辆含 <code>rental</code> 且可租。</li></ol> | [demo/rental-create-waypoints.html](../02-Prototype/demo/rental-create-waypoints.html) |
 
 ---
 
@@ -190,8 +190,6 @@ flowchart TD
 | 保存配置 | `PUT /vehicles/{id}/business-modes`（任意状态可保存） |
 | 废弃 | `mode-switch`、`business-modes/check`（车辆态校验） |
 | 途径点下单 | `perStopPrice` 取车辆 `stopPointUnitPrice` |
-
-详见 [接口契约-设备运营模式.md](接口契约-设备运营模式.md)。
 
 ---
 

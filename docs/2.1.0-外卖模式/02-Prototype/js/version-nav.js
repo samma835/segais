@@ -1,4 +1,4 @@
-/** 本版本原型统一侧栏 · C端外卖场景-越凡逻辑-20260814 */
+/** 本版本原型统一侧栏 · 2.1.0-外卖模式 */
 
 function versionNavZone() {
   var path = window.location.pathname || '';

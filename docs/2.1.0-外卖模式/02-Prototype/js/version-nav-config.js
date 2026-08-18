@@ -1,7 +1,7 @@
 var VERSION_NAV_META = {
-  versionDir: 'C端外卖场景-越凡逻辑-20260814',
+  versionDir: '2.1.0-外卖模式',
   title: 'C端外卖·越凡逻辑',
-  badge: '20260814',
+  badge: '2.1.0',
 };
 
 /** href 均相对 02-Prototype/ 根目录 */

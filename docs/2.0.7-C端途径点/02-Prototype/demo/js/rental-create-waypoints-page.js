@@ -21,7 +21,7 @@ function initRentalCreateWaypointsPage() {
   var vehicle = displayList.find(function (v) { return v.id === vehicleId; }) || displayList.find(function (v) { return v.rentable; });
   if (!vehicle) {
     document.getElementById('page-content').innerHTML =
-      '<div class="empty-state"><p>暂无租赁车辆</p><a href="../../C端小程序改造/demo/home.html" class="btn btn-mint">返回首页</a></div>';
+      '<div class="empty-state"><p>暂无租赁车辆</p><a href="../../../2.0.8-小程序定位&优化/02-Prototype/demo/home.html" class="btn btn-mint">返回首页</a></div>';
     return;
   }
 
