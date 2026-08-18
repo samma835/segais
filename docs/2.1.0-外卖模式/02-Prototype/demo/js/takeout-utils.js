@@ -442,12 +442,19 @@ function bindDoorOtpInput(rowEl) {
 function showPhoneCenterDialog(options) {
   var overlay = document.createElement('div');
   overlay.className = 'phone-center-overlay';
+  var cancelHtml = '';
+  if (options.cancelText !== '') {
+    cancelHtml =
+      '<button type="button" class="btn btn-ghost phone-center-dialog-cancel">' +
+      (options.cancelText != null ? options.cancelText : '去修改') +
+      '</button>';
+  }
   overlay.innerHTML =
     '<div class="phone-center-dialog" role="dialog" aria-modal="true">' +
     '<h3 class="phone-center-dialog-title">' + (options.title || '提示') + '</h3>' +
     '<div class="phone-center-dialog-body">' + (options.contentHtml || '') + '</div>' +
     '<div class="phone-center-dialog-actions">' +
-    '<button type="button" class="btn btn-ghost phone-center-dialog-cancel">' + (options.cancelText || '去修改') + '</button>' +
+    cancelHtml +
     '<button type="button" class="btn btn-mint phone-center-dialog-confirm">' + (options.confirmText || '确认') + '</button>' +
     '</div></div>';
   if (typeof mountPhoneModalOverlay === 'function') {
@@ -464,10 +471,13 @@ function showPhoneCenterDialog(options) {
   overlay.addEventListener('click', function (e) {
     if (e.target === overlay) close();
   });
-  overlay.querySelector('.phone-center-dialog-cancel').addEventListener('click', function () {
-    if (options.onCancel) options.onCancel();
-    close();
-  });
+  var cancelBtn = overlay.querySelector('.phone-center-dialog-cancel');
+  if (cancelBtn) {
+    cancelBtn.addEventListener('click', function () {
+      if (options.onCancel) options.onCancel();
+      close();
+    });
+  }
   overlay.querySelector('.phone-center-dialog-confirm').addEventListener('click', function () {
     if (options.onConfirm) options.onConfirm();
     close();
@@ -670,7 +680,7 @@ function promptRiderCancelConfirm(onConfirm) {
 function buildPickupGuideHtml() {
   var payStep = '0 元则直接确认';
   if (typeof getDemoTakeoutPriceFen === 'function' && getDemoTakeoutPriceFen() > 0) {
-    payStep = '1 元时将弹出模拟微信支付';
+    payStep = '1 元时将弹出模拟支付确认';
   }
   return '<div class="door-guide-card">' +
     '<strong>取货指引</strong>' +

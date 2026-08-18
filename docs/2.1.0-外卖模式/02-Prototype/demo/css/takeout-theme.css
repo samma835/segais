@@ -133,6 +133,47 @@
 .phone-center-dialog-cancel {
   color: var(--sub);
 }
+
+/* Demo · 模拟微信支付（嵌入 phone-center-dialog） */
+.demo-wx-pay-body { text-align: center; }
+.demo-wx-pay-merchant {
+  font-size: 13px;
+  color: var(--sub);
+  margin-bottom: 6px;
+}
+.demo-wx-pay-amount {
+  font-size: 34px;
+  font-weight: 700;
+  color: #1a1a1a;
+  margin-bottom: 6px;
+  line-height: 1.2;
+}
+.demo-wx-pay-order {
+  font-size: 12px;
+  color: #999;
+  margin-bottom: 14px;
+}
+.demo-wx-pay-method {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 10px;
+  background: #f7f7f7;
+  font-size: 14px;
+  text-align: left;
+}
+.demo-wx-pay-method-check {
+  margin-left: auto;
+  color: #07c160;
+  font-weight: 700;
+}
+.demo-wx-pay-tip {
+  margin: 12px 0 0;
+  font-size: 12px;
+  color: #999;
+  line-height: 1.5;
+}
 .detail-notice-open-text {
   font-size: 14px;
   font-weight: 600;

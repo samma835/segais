@@ -262,27 +262,39 @@ function renderPickupUI(order, sn) {
   var otpRow = document.getElementById('door-otp-row');
   var otpCtrl = otpRow ? bindDoorOtpInput(otpRow) : null;
 
+  function showDoorPageTip(msg) {
+    if (typeof showTakeoutToast === 'function') showTakeoutToast(msg);
+    else if (typeof showPhoneCenterDialog === 'function') {
+      showPhoneCenterDialog({
+        title: '提示',
+        contentHtml: '<p class="door-confirm-tip">' + msg + '</p>',
+        confirmText: '知道了',
+        cancelText: '',
+      });
+    }
+  }
+
   document.getElementById('btn-pickup-verify').onclick = function () {
     var btn = document.getElementById('btn-pickup-verify');
     if (btn && btn.disabled) return;
     var code = otpCtrl ? otpCtrl.getValue() : '';
     if (code.length !== 4) {
-      alert('请输入 4 位手机后四位');
+      showDoorPageTip('请输入 4 位手机后四位');
       return;
     }
     if (!verifyTakeoutOpenCode(order, code)) {
-      alert('手机号后四位不正确');
+      showDoorPageTip('手机号后四位不正确');
       return;
     }
     if (order.payStatus === 'paying') {
-      alert('支付处理中，请稍候');
+      showDoorPageTip('支付处理中，请稍候');
       return;
     }
     function proceedOpen(paidOrder) {
       promptPickupDoorRoomConfirm(paidOrder, function () {
         var openRes = Store.openTakeoutDoor(paidOrder.orderNo, 'pickup', { verifyCode: true, code: code });
         if (!openRes.ok) {
-          alert(openRes.message || '开门失败');
+          showDoorPageTip(openRes.message || '开门失败');
           return;
         }
         renderPickupOpenedShell(Store.getOrder(paidOrder.orderNo), sn);
@@ -297,7 +309,7 @@ function renderPickupUI(order, sn) {
         order = paidOrder;
         proceedOpen(paidOrder);
       }, function (msg) {
-        if (msg && msg !== '已取消支付') alert(msg);
+        if (msg && msg !== '已取消支付') showDoorPageTip(msg);
         if (order.payStatus === 'failed' || order.payStatus === 'unpaid') {
           renderPickupUI(Store.getOrder(order.orderNo) || order, sn);
         }
@@ -306,7 +318,7 @@ function renderPickupUI(order, sn) {
     }
     var payRes = Store.payTakeoutOrderAtPickup(order.orderNo);
     if (!payRes.ok) {
-      alert(payRes.message || '支付失败');
+      showDoorPageTip(payRes.message || '支付失败');
       return;
     }
     order = payRes.order;

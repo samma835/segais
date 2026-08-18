@@ -119,6 +119,52 @@ function versionNavIcon(name, size) {
   );
 }
 
+var DEMO_TAKEOUT_PRICE_STORAGE_KEY = 'demo_takeout_price_tier';
+
+function getSidebarTakeoutPriceTier() {
+  try {
+    var tier = localStorage.getItem(DEMO_TAKEOUT_PRICE_STORAGE_KEY);
+    return tier === 'paid' ? 'paid' : 'zero';
+  } catch (e) {
+    return 'zero';
+  }
+}
+
+function setSidebarTakeoutPriceTier(tierId) {
+  try {
+    localStorage.setItem(DEMO_TAKEOUT_PRICE_STORAGE_KEY, tierId === 'paid' ? 'paid' : 'zero');
+  } catch (e) { /* ignore */ }
+}
+
+function buildDemoPriceTierSidebarHtml() {
+  var tier = getSidebarTakeoutPriceTier();
+  return (
+    '<div class="demo-sidebar-price-tier">' +
+    '<div class="demo-sidebar-price-tier-label">演示配送费</div>' +
+    '<div class="demo-sidebar-price-tier-tabs">' +
+    '<button type="button" class="demo-sidebar-price-tab' +
+    (tier === 'zero' ? ' active' : '') +
+    '" data-demo-price-tier="zero">0 元</button>' +
+    '<button type="button" class="demo-sidebar-price-tab' +
+    (tier === 'paid' ? ' active' : '') +
+    '" data-demo-price-tier="paid">1 元</button>' +
+    '</div>' +
+    '<p class="demo-sidebar-price-tier-hint">切换后新建订单生效</p>' +
+    '</div>'
+  );
+}
+
+function bindDemoPriceTierSidebar() {
+  document.querySelectorAll('[data-demo-price-tier]').forEach(function (btn) {
+    btn.onclick = function () {
+      var next = btn.getAttribute('data-demo-price-tier');
+      if (next === getSidebarTakeoutPriceTier()) return;
+      setSidebarTakeoutPriceTier(next);
+      location.reload();
+    };
+  });
+}
+
 function buildVersionNavSidebarHtml(activeId) {
   var meta = VERSION_NAV_META || {};
   return (
@@ -165,6 +211,7 @@ function buildVersionNavSidebarHtml(activeId) {
       .join('') +
     '</nav>' +
     '<div class="demo-sidebar-foot">' +
+    buildDemoPriceTierSidebarHtml() +
     (typeof Store !== 'undefined' && Store.resetDemo
       ? '<button type="button" class="demo-reset-btn" onclick="Store.resetDemo()">重置 Demo 数据</button>'
       : '') +
@@ -261,19 +308,23 @@ function bootVersionNav() {
 
   if (theme === 'hub' || (zone === 'demo' && /\/index\.html/.test(location.pathname))) {
     renderVersionNavHub(activeId);
+    bindDemoPriceTierSidebar();
     return;
   }
   if (zone === 'prototype-index' || (zone === 'unknown' && /\/02-Prototype\/index\.html/.test(location.pathname))) {
     renderVersionNavHub(activeId);
+    bindDemoPriceTierSidebar();
     return;
   }
   if (zone === 'admin') {
     renderVersionNavAdmin(activeId);
+    bindDemoPriceTierSidebar();
     return;
   }
   if (zone === 'workbench' || zone === 'demo') {
     renderVersionNavDemo(activeId);
   }
+  bindDemoPriceTierSidebar();
 }
 
 if (document.readyState === 'loading') {
