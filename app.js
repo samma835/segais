@@ -1,8 +1,10 @@
 const fs = require("fs");
 const fsp = require("fs/promises");
 const crypto = require("crypto");
+const os = require("os");
 const path = require("path");
 const { spawn } = require("child_process");
+const { pathToFileURL } = require("url");
 const express = require("express");
 const MarkdownIt = require("markdown-it");
 const { DatabaseSync } = require("node:sqlite");
@@ -21,6 +23,7 @@ const dataDir = path.join(rootDir, "data");
 const commentsDbPath = path.join(dataDir, "comments.sqlite");
 const maxSelectedTextLength = 4000;
 const maxCommentContentLength = 4000;
+const maxPdfHtmlLength = 5 * 1024 * 1024;
 const naturalNameCollator = new Intl.Collator("zh-Hans-CN", {
   numeric: true,
   sensitivity: "base",
@@ -461,6 +464,289 @@ function runGit(args, cwd) {
   });
 }
 
+function findChromeExecutable() {
+  const candidates = [
+    process.env.DOCS_CHROME_PATH,
+    process.env.CHROME_PATH,
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "/Applications/Chromium.app/Contents/MacOS/Chromium",
+    "/usr/bin/google-chrome",
+    "/usr/bin/google-chrome-stable",
+    "/usr/bin/chromium",
+    "/usr/bin/chromium-browser",
+  ].filter(Boolean);
+
+  return candidates.find((candidate) => fs.existsSync(candidate)) || null;
+}
+
+function decodeUrlPathname(pathname) {
+  try {
+    return pathname
+      .split("/")
+      .map((part) => decodeURIComponent(part))
+      .join("/");
+  } catch (error) {
+    return pathname;
+  }
+}
+
+function escapeHtmlAttribute(value) {
+  return md.utils.escapeHtml(value);
+}
+
+function localPdfAssetUrl(value, filePath) {
+  if (!value || /^(?:data:|blob:|https?:|mailto:|tel:|#)/i.test(value)) {
+    return null;
+  }
+
+  const cleanValue = value.split(/[?#]/)[0];
+  let targetPath = "";
+
+  if (cleanValue.startsWith("/preview/docs/")) {
+    targetPath = path.resolve(docsRoot, decodeUrlPathname(cleanValue.slice("/preview/docs/".length)));
+  } else if (cleanValue.startsWith("/")) {
+    return null;
+  } else {
+    targetPath = path.resolve(path.dirname(filePath), decodeUrlPathname(cleanValue));
+  }
+
+  if (targetPath !== docsRoot && !targetPath.startsWith(`${docsRoot}${path.sep}`)) {
+    return null;
+  }
+
+  return pathToFileURL(targetPath).href;
+}
+
+function preparePdfBodyHtml(html, filePath) {
+  return html.replace(/\b(src|href)="([^"]*)"/g, (match, attribute, value) => {
+    const localUrl = localPdfAssetUrl(value, filePath);
+    return localUrl ? `${attribute}="${escapeHtmlAttribute(localUrl)}"` : match;
+  });
+}
+
+function renderPdfHtml({ title, body, baseHref }) {
+  return `<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <base href="${md.utils.escapeHtml(baseHref)}">
+    <title>${md.utils.escapeHtml(title)}</title>
+    <link rel="stylesheet" href="${pathToFileURL(path.join(publicRoot, "styles.css")).href}">
+    <style>
+      @page {
+        margin: 14mm;
+      }
+
+      html,
+      body {
+        width: auto;
+        height: auto;
+      }
+
+      body {
+        overflow: visible;
+        background: #ffffff;
+      }
+
+      .markdown-body {
+        width: auto;
+        max-width: none;
+        margin: 0;
+        padding: 0;
+      }
+
+      .markdown-table-wrap {
+        overflow: visible;
+      }
+
+      .markdown-toolbar,
+      .column-resize-handle {
+        display: none;
+      }
+
+      .mermaid svg {
+        max-width: 100%;
+        height: auto;
+      }
+    </style>
+  </head>
+  <body>
+    <article class="markdown-body">${body}</article>
+  </body>
+</html>`;
+}
+
+function runChromePrintToPdf(chromePath, htmlPath, pdfPath, tempDir) {
+  return new Promise((resolve, reject) => {
+    const args = [
+      "--headless",
+      "--disable-gpu",
+      "--no-sandbox",
+      "--disable-dev-shm-usage",
+      "--disable-background-networking",
+      "--disable-breakpad",
+      "--disable-component-extensions-with-background-pages",
+      "--disable-component-update",
+      "--disable-crash-reporter",
+      "--disable-default-apps",
+      "--disable-extensions",
+      "--disable-sync",
+      "--allow-file-access-from-files",
+      "--metrics-recording-only",
+      "--no-default-browser-check",
+      "--no-first-run",
+      "--run-all-compositor-stages-before-draw",
+      `--user-data-dir=${path.join(tempDir, "chrome-profile")}`,
+      `--print-to-pdf=${pdfPath}`,
+      "--print-to-pdf-no-header",
+      pathToFileURL(htmlPath).href,
+    ];
+    let stderr = "";
+    let stdout = "";
+    let timedOut = false;
+    let settled = false;
+
+    logInfo("markdown_pdf_chrome_start", { chromePath });
+    const child = spawn(chromePath, args);
+    const timeout = setTimeout(() => {
+      timedOut = true;
+      settleFromPdf();
+    }, 30000);
+    const pdfCheck = setInterval(settleFromPdf, 500);
+
+    function cleanup() {
+      clearTimeout(timeout);
+      clearInterval(pdfCheck);
+    }
+
+    function settleFromPdf() {
+      if (settled) {
+        return;
+      }
+
+      try {
+        const stat = fs.statSync(pdfPath);
+        if (stat.isFile() && stat.size > 0) {
+          settled = true;
+          cleanup();
+          child.kill("SIGKILL");
+          logInfo("markdown_pdf_chrome_success", { size: stat.size });
+          resolve();
+        } else if (timedOut) {
+          settleTimeout();
+        }
+      } catch (error) {
+        if (timedOut) {
+          settleTimeout();
+        }
+      }
+    }
+
+    function settleTimeout() {
+      if (settled) {
+        return;
+      }
+
+      settled = true;
+      cleanup();
+      child.kill("SIGKILL");
+
+      const error = new Error("PDF render timed out.");
+      error.status = 500;
+      logError("markdown_pdf_chrome_timeout");
+      reject(error);
+    }
+
+    child.stdout.on("data", (data) => {
+      stdout += data.toString();
+    });
+
+    child.stderr.on("data", (data) => {
+      stderr += data.toString();
+    });
+
+    child.on("error", (error) => {
+      if (settled) {
+        return;
+      }
+
+      settled = true;
+      cleanup();
+      logError("markdown_pdf_chrome_spawn_failed", { error: error.message });
+      reject(error);
+    });
+
+    child.on("close", (code) => {
+      if (settled) {
+        return;
+      }
+
+      cleanup();
+      if (timedOut) {
+        settleTimeout();
+        return;
+      }
+
+      if (code === 0) {
+        settled = true;
+        logInfo("markdown_pdf_chrome_success");
+        resolve();
+        return;
+      }
+
+      settled = true;
+      const error = new Error(stderr.trim() || stdout.trim() || "PDF render failed.");
+      error.status = 500;
+      logError("markdown_pdf_chrome_failed", {
+        code,
+        stderr: stderr.trim(),
+        stdout: stdout.trim(),
+      });
+      reject(error);
+    });
+  });
+}
+
+async function renderMarkdownPdf({ body, relativePath, filePath }) {
+  const chromePath = findChromeExecutable();
+  if (!chromePath) {
+    const error = new Error("PDF export requires Google Chrome or Chromium.");
+    error.status = 503;
+    logError("markdown_pdf_chrome_missing", { path: relativePath });
+    throw error;
+  }
+
+  let tempDir;
+  try {
+    tempDir = await fsp.mkdtemp(path.join(os.tmpdir(), "docs-base-pdf-"));
+    const htmlPath = path.join(tempDir, "document.html");
+    const pdfPath = path.join(tempDir, "document.pdf");
+    const baseHref = pathToFileURL(`${path.dirname(filePath)}${path.sep}`).href;
+    const html = renderPdfHtml({
+      title: path.basename(relativePath),
+      body,
+      baseHref,
+    });
+
+    await fsp.writeFile(htmlPath, html, "utf8");
+    await runChromePrintToPdf(chromePath, htmlPath, pdfPath, tempDir);
+
+    const stat = await fsp.stat(pdfPath);
+    if (!stat.isFile() || stat.size === 0) {
+      const error = new Error("PDF file was not generated.");
+      error.status = 500;
+      throw error;
+    }
+
+    return { pdfPath, tempDir };
+  } catch (error) {
+    if (tempDir) {
+      await fsp.rm(tempDir, { recursive: true, force: true });
+    }
+    throw error;
+  }
+}
+
 function getGitConfig() {
   const config = readAuthConfig();
   const git = config.git || {};
@@ -748,7 +1034,7 @@ function requireAuth(req, res, next) {
   next();
 }
 
-app.use(express.json({ limit: "64kb" }));
+app.use(express.json({ limit: "5mb" }));
 app.use(express.urlencoded({ extended: false }));
 app.use(requestLogger);
 app.use("/assets", express.static(publicRoot, { index: false }));
@@ -926,6 +1212,67 @@ app.get(
     logInfo("markdown_download_started", { path: relativePath });
     res.attachment(path.basename(relativePath));
     res.sendFile(filePath);
+  })
+);
+
+app.post(
+  "/api/markdown/pdf",
+  asyncHandler(async (req, res, next) => {
+    const relativePath = String(req.query.path || "");
+
+    if (!isMarkdownFile(relativePath)) {
+      res.status(400).json({ error: "Only Markdown files under docs can be exported as PDF." });
+      return;
+    }
+
+    const filePath = ensureInside(docsRoot, relativePath);
+    let stat;
+
+    try {
+      stat = await fsp.stat(filePath);
+    } catch (error) {
+      if (error.code === "ENOENT") {
+        logWarn("markdown_pdf_missing", { path: relativePath });
+        res.status(404).json({ error: "Markdown file not found." });
+        return;
+      }
+
+      throw error;
+    }
+
+    if (!stat.isFile()) {
+      logWarn("markdown_pdf_not_file", { path: relativePath });
+      res.status(404).json({ error: "Markdown file not found." });
+      return;
+    }
+
+    logInfo("markdown_pdf_started", { path: relativePath });
+    const renderedHtml = String(req.body?.html || "").trim();
+    if (renderedHtml.length > maxPdfHtmlLength) {
+      res.status(413).json({ error: "Rendered document is too large to export as PDF." });
+      return;
+    }
+
+    const bodyHtml = renderedHtml || md.render(await fsp.readFile(filePath, "utf8"));
+    const body = preparePdfBodyHtml(bodyHtml, filePath);
+    const { pdfPath, tempDir } = await renderMarkdownPdf({ body, relativePath, filePath });
+    const basename = path.basename(relativePath, path.extname(relativePath));
+
+    res.download(pdfPath, `${basename}.pdf`, (error) => {
+      fsp.rm(tempDir, { recursive: true, force: true }).catch((cleanupError) => {
+        logWarn("markdown_pdf_cleanup_failed", { path: relativePath, error: cleanupError.message });
+      });
+
+      if (error) {
+        logError("markdown_pdf_download_failed", { path: relativePath, error: error.message });
+        if (!res.headersSent) {
+          next(error);
+        }
+        return;
+      }
+
+      logInfo("markdown_pdf_downloaded", { path: relativePath });
+    });
   })
 );
 

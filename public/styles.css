@@ -346,6 +346,7 @@ button {
 
 .markdown-toolbar {
   display: flex;
+  gap: 8px;
   justify-content: flex-end;
   margin: -12px 0 18px;
 }

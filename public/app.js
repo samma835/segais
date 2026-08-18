@@ -201,27 +201,65 @@ function createMarkdownToolbar(item) {
   downloadButton.textContent = "下载原始 .md";
   downloadButton.addEventListener("click", () => downloadMarkdownSource(item, downloadButton));
 
-  toolbar.append(downloadButton);
+  const pdfButton = document.createElement("button");
+  pdfButton.className = "markdown-download-link";
+  pdfButton.type = "button";
+  pdfButton.textContent = "下载 PDF";
+  pdfButton.addEventListener("click", () => downloadMarkdownPdf(item, pdfButton));
+
+  toolbar.append(downloadButton, pdfButton);
   return toolbar;
 }
 
 async function downloadMarkdownSource(item, button) {
+  await downloadMarkdownFile(item, button, {
+    endpoint: "/api/markdown/raw",
+    accept: "text/markdown",
+    filename: item.name || item.path.split("/").pop() || "document.md",
+    loadingText: "下载中...",
+    errorMessage: "原始文档下载失败",
+  });
+}
+
+async function downloadMarkdownPdf(item, button) {
+  await downloadMarkdownFile(item, button, {
+    endpoint: "/api/markdown/pdf",
+    accept: "application/pdf",
+    filename: getPdfFilename(item),
+    loadingText: "生成中...",
+    errorMessage: "PDF 下载失败",
+    method: "POST",
+    body: JSON.stringify({ html: getCurrentMarkdownPdfHtml() }),
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+function getPdfFilename(item) {
+  const filename = item.name || item.path.split("/").pop() || "document.md";
+  return filename.replace(/\.(?:md|markdown)$/i, ".pdf");
+}
+
+async function downloadMarkdownFile(item, button, options) {
+  const originalText = button.textContent;
   button.disabled = true;
+  button.textContent = options.loadingText;
   try {
-    const response = await fetch(`/api/markdown/raw?path=${encodeURIComponent(item.path)}`, {
-      headers: { Accept: "text/markdown" },
+    const response = await fetch(`${options.endpoint}?path=${encodeURIComponent(item.path)}`, {
+      method: options.method || "GET",
+      headers: { Accept: options.accept, ...(options.headers || {}) },
+      body: options.body,
     });
 
     if (!response.ok) {
       const data = await response.json().catch(() => ({}));
-      throw new Error(data.error || "原始文档下载失败");
+      throw new Error(data.error || options.errorMessage);
     }
 
     const blob = await response.blob();
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = item.name || item.path.split("/").pop() || "document.md";
+    link.download = options.filename;
     document.body.append(link);
     link.click();
     link.remove();
@@ -231,7 +269,20 @@ async function downloadMarkdownSource(item, button) {
     showCommentToast(`下载失败：${error.message}`, "error");
   } finally {
     button.disabled = false;
+    button.textContent = originalText;
   }
+}
+
+function getCurrentMarkdownPdfHtml() {
+  const article = previewElement.querySelector(".markdown-body");
+  if (!article) {
+    return "";
+  }
+
+  const clone = article.cloneNode(true);
+  clone.querySelector(".markdown-toolbar")?.remove();
+  clone.querySelectorAll(".column-resize-handle").forEach((handle) => handle.remove());
+  return clone.innerHTML;
 }
 
 async function openChangelog({ updateUrl = true } = {}) {
