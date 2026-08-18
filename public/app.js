@@ -166,11 +166,13 @@ async function loadMarkdown(item, requestId) {
 
   const diagrams = article.querySelectorAll(".mermaid");
   if (diagrams.length > 0) {
-    try {
-      await mermaid.run({ nodes: diagrams });
-    } catch (error) {
-      if (isCurrentPreview(requestId)) {
-        throw error;
+    for (const diagram of diagrams) {
+      try {
+        await mermaid.run({ nodes: [diagram] });
+      } catch (error) {
+        console.error("Mermaid render failed:", error);
+        diagram.classList.add("mermaid-error");
+        diagram.dataset.error = error.message || "Mermaid 渲染失败";
       }
     }
   }

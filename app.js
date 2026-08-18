@@ -158,6 +158,10 @@ function normalizeMermaidSource(source) {
       .join("\n");
   }
 
+  if (/^(?:flowchart|graph)\b/.test(normalized)) {
+    normalized = normalized.replace(/(^|[\s>|-])call(?=\s*(?:[\[{(]|--|-.|==|$))/gm, "$1callNode");
+  }
+
   return normalized;
 }
 
@@ -168,7 +172,7 @@ function isMermaidSource(source) {
 }
 
 function renderMermaidBlock(source) {
-  return `<div class="mermaid">${md.utils.escapeHtml(normalizeMermaidSource(source))}</div>`;
+  return `<pre class="mermaid">${md.utils.escapeHtml(normalizeMermaidSource(source))}</pre>`;
 }
 
 md.core.ruler.after("inline", "mermaid_paragraph", (state) => {

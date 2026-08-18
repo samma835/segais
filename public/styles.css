@@ -575,6 +575,20 @@ button {
   overflow: auto;
 }
 
+.mermaid-error {
+  border-color: #f0b8b8;
+  background: #fff5f5;
+  color: #9a3412;
+}
+
+.mermaid-error::before {
+  content: attr(data-error);
+  display: block;
+  margin-bottom: 10px;
+  font-weight: 650;
+  white-space: normal;
+}
+
 .login-page {
   min-height: 100vh;
   display: grid;
