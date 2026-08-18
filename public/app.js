@@ -158,6 +158,7 @@ async function loadMarkdown(item, requestId) {
   const article = document.createElement("article");
   article.className = "markdown-body";
   article.innerHTML = data.html;
+  article.prepend(createMarkdownToolbar(item));
   enhanceMarkdownLinks(article, item);
   enhanceMarkdownImages(article, item);
   setPreview(article);
@@ -188,6 +189,20 @@ async function renderMermaidDiagrams(root, requestId) {
       diagram.textContent = source;
     }
   }
+}
+
+function createMarkdownToolbar(item) {
+  const toolbar = document.createElement("div");
+  toolbar.className = "markdown-toolbar";
+
+  const downloadLink = document.createElement("a");
+  downloadLink.className = "markdown-download-link";
+  downloadLink.href = `/api/markdown/raw?path=${encodeURIComponent(item.path)}`;
+  downloadLink.download = item.name;
+  downloadLink.textContent = "下载原始 .md";
+
+  toolbar.append(downloadLink);
+  return toolbar;
 }
 
 async function openChangelog({ updateUrl = true } = {}) {

@@ -344,6 +344,32 @@ button {
   margin: 0 0 14px;
 }
 
+.markdown-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin: -12px 0 18px;
+}
+
+.markdown-download-link {
+  min-height: 32px;
+  border: 1px solid #d0d7de;
+  border-radius: 6px;
+  background: #f6f8fa;
+  color: #24292f;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 12px;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1;
+  text-decoration: none;
+}
+
+.markdown-download-link:hover {
+  background: #eef1f4;
+}
+
 .markdown-body table {
   width: 100%;
   margin: 0;

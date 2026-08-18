@@ -889,6 +889,42 @@ app.get(
 );
 
 app.get(
+  "/api/markdown/raw",
+  asyncHandler(async (req, res) => {
+    const relativePath = String(req.query.path || "");
+
+    if (!isMarkdownFile(relativePath)) {
+      res.status(400).json({ error: "Only Markdown files under docs can be downloaded." });
+      return;
+    }
+
+    const filePath = ensureInside(docsRoot, relativePath);
+    let stat;
+
+    try {
+      stat = await fsp.stat(filePath);
+    } catch (error) {
+      if (error.code === "ENOENT") {
+        logWarn("markdown_download_missing", { path: relativePath });
+        res.status(404).json({ error: "Markdown file not found." });
+        return;
+      }
+
+      throw error;
+    }
+
+    if (!stat.isFile()) {
+      logWarn("markdown_download_not_file", { path: relativePath });
+      res.status(404).json({ error: "Markdown file not found." });
+      return;
+    }
+
+    logInfo("markdown_download_started", { path: relativePath });
+    res.download(filePath, path.basename(relativePath));
+  })
+);
+
+app.get(
   "/api/comments",
   asyncHandler(async (req, res) => {
     const documentPath = normalizeCommentDocPath(req.query.path);
