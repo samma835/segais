@@ -754,6 +754,10 @@ app.use(requestLogger);
 app.use("/assets", express.static(publicRoot, { index: false }));
 app.use("/vendor/mermaid", express.static(mermaidRoot, { index: false }));
 
+app.get("/favicon.ico", (req, res) => {
+  res.sendFile(path.join(publicRoot, "favicon.ico"));
+});
+
 app.get("/login", (req, res) => {
   res.sendFile(path.join(publicRoot, "login.html"));
 });
@@ -920,7 +924,8 @@ app.get(
     }
 
     logInfo("markdown_download_started", { path: relativePath });
-    res.download(filePath, path.basename(relativePath));
+    res.attachment(path.basename(relativePath));
+    res.sendFile(filePath);
   })
 );
 

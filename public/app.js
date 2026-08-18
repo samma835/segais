@@ -195,14 +195,43 @@ function createMarkdownToolbar(item) {
   const toolbar = document.createElement("div");
   toolbar.className = "markdown-toolbar";
 
-  const downloadLink = document.createElement("a");
-  downloadLink.className = "markdown-download-link";
-  downloadLink.href = `/api/markdown/raw?path=${encodeURIComponent(item.path)}`;
-  downloadLink.download = item.name;
-  downloadLink.textContent = "下载原始 .md";
+  const downloadButton = document.createElement("button");
+  downloadButton.className = "markdown-download-link";
+  downloadButton.type = "button";
+  downloadButton.textContent = "下载原始 .md";
+  downloadButton.addEventListener("click", () => downloadMarkdownSource(item, downloadButton));
 
-  toolbar.append(downloadLink);
+  toolbar.append(downloadButton);
   return toolbar;
+}
+
+async function downloadMarkdownSource(item, button) {
+  button.disabled = true;
+  try {
+    const response = await fetch(`/api/markdown/raw?path=${encodeURIComponent(item.path)}`, {
+      headers: { Accept: "text/markdown" },
+    });
+
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      throw new Error(data.error || "原始文档下载失败");
+    }
+
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = item.name || item.path.split("/").pop() || "document.md";
+    document.body.append(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  } catch (error) {
+    console.error("Markdown download failed:", error);
+    showCommentToast(`下载失败：${error.message}`, "error");
+  } finally {
+    button.disabled = false;
+  }
 }
 
 async function openChangelog({ updateUrl = true } = {}) {
