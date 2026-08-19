@@ -71,6 +71,7 @@ function renderYuefanLoadUI(sn, existingOrder) {
     '<button class="btn btn-mint btn-block" id="btn-open-door" style="margin-top:16px">开门</button>' +
     '</div>' +
     '<div id="door-countdown-bar" class="door-countdown-bar" style="display:none"></div>' +
+    '<div id="door-load-address" style="display:none"></div>' +
     '<div id="door-actions" style="margin-top:12px"></div>' +
     '<div id="door-load-cancel" style="display:none"></div>' +
     '<div id="door-load-intro" class="door-load-intro-wrap" style="display:none"></div>' +
@@ -138,6 +139,15 @@ function showRiderDoorOpenedUI(sn, order) {
   if (introWrap) {
     introWrap.style.display = 'block';
     introWrap.innerHTML = typeof buildRiderLoadIntroHtml === 'function' ? buildRiderLoadIntroHtml() : '';
+  }
+  var addressWrap = document.getElementById('door-load-address');
+  if (addressWrap && order) {
+    addressWrap.style.display = 'block';
+    addressWrap.innerHTML = typeof buildRiderDeliveryAddressCardHtml === 'function'
+      ? buildRiderDeliveryAddressCardHtml(order, {
+        tip: '请核对送达地址是否与外卖小票一致',
+      })
+      : '';
   }
   var cancelWrap = document.getElementById('door-load-cancel');
   if (cancelWrap && order && order.orderNo) {
@@ -290,39 +300,43 @@ function renderPickupUI(order, sn) {
       showDoorPageTip('支付处理中，请稍候');
       return;
     }
-    function proceedOpen(paidOrder) {
-      promptPickupDoorRoomConfirm(paidOrder, function () {
-        var openRes = Store.openTakeoutDoor(paidOrder.orderNo, 'pickup', { verifyCode: true, code: code });
-        if (!openRes.ok) {
-          showDoorPageTip(openRes.message || '开门失败');
-          return;
-        }
-        renderPickupOpenedShell(Store.getOrder(paidOrder.orderNo), sn);
-      });
+    function proceedOpen(targetOrder) {
+      var openRes = Store.openTakeoutDoor(targetOrder.orderNo, 'pickup', { verifyCode: true, code: code });
+      if (!openRes.ok) {
+        showDoorPageTip(openRes.message || '开门失败');
+        return;
+      }
+      renderPickupOpenedShell(Store.getOrder(targetOrder.orderNo), sn);
     }
-    if (!isTakeoutUnpaid(order)) {
+    function proceedPayThenOpen() {
+      if (typeof runTakeoutPickupPayFlow === 'function') {
+        runTakeoutPickupPayFlow(order, function (paidOrder) {
+          order = paidOrder;
+          proceedOpen(paidOrder);
+        }, function (msg) {
+          if (msg && msg !== '已取消支付') showDoorPageTip(msg);
+          if (order.payStatus === 'failed' || order.payStatus === 'unpaid') {
+            renderPickupUI(Store.getOrder(order.orderNo) || order, sn);
+          }
+        });
+        return;
+      }
+      var payRes = Store.payTakeoutOrderAtPickup(order.orderNo);
+      if (!payRes.ok) {
+        showDoorPageTip(payRes.message || '支付失败');
+        return;
+      }
+      order = payRes.order;
       proceedOpen(order);
-      return;
     }
-    if (typeof runTakeoutPickupPayFlow === 'function') {
-      runTakeoutPickupPayFlow(order, function (paidOrder) {
-        order = paidOrder;
-        proceedOpen(paidOrder);
-      }, function (msg) {
-        if (msg && msg !== '已取消支付') showDoorPageTip(msg);
-        if (order.payStatus === 'failed' || order.payStatus === 'unpaid') {
-          renderPickupUI(Store.getOrder(order.orderNo) || order, sn);
-        }
-      });
-      return;
-    }
-    var payRes = Store.payTakeoutOrderAtPickup(order.orderNo);
-    if (!payRes.ok) {
-      showDoorPageTip(payRes.message || '支付失败');
-      return;
-    }
-    order = payRes.order;
-    proceedOpen(order);
+    var unpaid = isTakeoutUnpaid(order);
+    promptPickupDoorRoomConfirm(order, function () {
+      if (!unpaid) {
+        proceedOpen(order);
+        return;
+      }
+      proceedPayThenOpen();
+    }, { needPay: unpaid });
   };
 }
 

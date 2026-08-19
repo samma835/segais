@@ -55,13 +55,18 @@
 | recipientPhone | string | 是 |
 | communityId | string | 是 |
 | buildingId / unitId / roomId | string | 是 |
-| isDefault | boolean | 否 |
+
+`isDefault` 由系统维护：同用户同小区有且仅一个默认；新增时不接收客户端指定，该小区首条自动默认；通过 `PUT /takeout/addresses/{id}/default` 或列表切换默认。
 
 保存前须二次确认（前端交互）。
 
 ### 3.3 `PUT /takeout/addresses/{id}` / `DELETE /takeout/addresses/{id}`
 
-更新 / 删除地址。
+更新 / 删除地址。更新接口不接受变更 `isDefault`。
+
+### 3.4 `PUT /takeout/addresses/{id}/default`
+
+将指定地址设为该小区默认；同小区其他地址自动取消默认。
 
 ---
 
@@ -239,6 +244,7 @@
 
 | 版本 | 日期 | 变更内容 |
 |------|------|----------|
+| v2.6 | 2026-08-19 | 地址默认由系统维护；新增 `PUT /takeout/addresses/{id}/default`；POST 不接受 isDefault |
 | v2.5 | 2026-08-18 | 订单 status 枚举统一大写（PENDING_LOAD 等） |
 | v2.4 | 2026-08-18 | PENDING_LOAD 建单、取消、拍照、外呼、超时关闭；删提前取出；3 分钟倒计时 |
 | v2.3 | 2026-08-14 | 0 元支付与 Banner |

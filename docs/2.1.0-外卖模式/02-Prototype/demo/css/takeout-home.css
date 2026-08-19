@@ -807,6 +807,49 @@
 }
 
 /* 地址管理 */
+.addr-group {
+  margin-bottom: 16px;
+}
+.addr-group-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding: 0 2px;
+}
+.addr-group-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: #1a3a4a;
+}
+.addr-group-tag {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+.addr-group-tag.is-current {
+  color: #1677ff;
+  background: #e6f4ff;
+}
+.addr-group-tag.is-out {
+  color: #999;
+  background: #f5f5f5;
+}
+.addr-group-list {
+  display: grid;
+  gap: 10px;
+}
+.addr-default-badge {
+  color: #1677ff;
+  font-size: 12px;
+  font-weight: 500;
+}
+.addr-default-hint {
+  margin: 12px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #999;
+}
 .addr-item-card {
   background: #fff;
   border-radius: 12px;
