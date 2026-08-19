@@ -672,14 +672,30 @@
 
 .yuefan-home-code-box {
   display: flex;
-  align-items: center;
+  flex-direction: column;
   gap: 10px;
   background: #e6f4ff;
   border-radius: 12px;
   padding: 12px;
 }
 
-.yuefan-home-code-text { flex: 1; font-size: 14px; color: #333; line-height: 1.5; }
+.yuefan-home-code-text {
+  width: 100%;
+  font-size: 14px;
+  color: #333;
+  line-height: 1.5;
+}
+.yuefan-home-code-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.yuefan-home-code-guide {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+}
 .yuefan-home-copy-btn {
   border: none;
   background: #1677ff;
@@ -692,6 +708,7 @@
   align-items: center;
   gap: 4px;
   cursor: pointer;
+  flex-shrink: 0;
 }
 
 .yuefan-home-service-box {
