@@ -121,7 +121,7 @@
   function queryYuefanRooms(principalId) {
     var pid = normStr(principalId);
     if (!pid) return { ok: false, message: '请输入配送主体 ID', items: [] };
-    var hit = pid === '1151403363594432' || pid === '986563392327744';
+    var hit = pid === '101';
     if (!hit) return { ok: true, message: '未查询到房间', items: [] };
     return {
       ok: true,
@@ -160,6 +160,8 @@
         tree.push(building);
       }
       if (!building.units) building.units = [];
+      if (!building.yuefanBuildingId && item.buildingId) building.yuefanBuildingId = normStr(item.buildingId);
+      if (!building.yuefanBuildingName && item.buildingName) building.yuefanBuildingName = normStr(item.buildingName);
 
       var unit = findUnit(building, unitNo, item.unitId);
       if (!unit) {

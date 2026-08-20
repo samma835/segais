@@ -21,6 +21,8 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue"
 .community-photo{width:40px;height:40px;border-radius:4px;object-fit:cover;background:#f5f5f5}
 .sync-query-row{display:flex;gap:12px;align-items:center;margin-bottom:16px}
 .sync-meta{font-size:13px;color:#595959;margin-bottom:8px}
+.sync-tabs{margin-top:4px}
+.sync-tab-empty{padding:24px;text-align:center;color:#8c8c8c;font-size:13px;background:#fafafa;border:1px dashed #f0f0f0;border-radius:6px}
 </style>
 </head>
 <body>
@@ -40,7 +42,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue"
     <div class="tip-bar">
       <strong>说明：</strong>「文广大厦」（编码 <code>246</code>）行点击「设置」可同步房间。
       豪鲸：输入 SN <code>YF001</code> 或 <code>id043</code> 查询 9 条样例。
-      越凡：输入 principalId <code>1151403363594432</code> 查询 9 条样例。
+      越凡：输入 principalId <code>101</code> 查询 9 条样例。
       地址树写入 <code>localStorage.demo_address_tree_v1</code>。
     </div>
 
@@ -145,27 +147,71 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue"
           <el-button type="primary" size="small" :disabled="!haojingSnTrimmed" @click="queryHaojing">查询</el-button>
         </div>
 
-        <el-table
-          v-if="haojingQueried"
-          ref="haojingTable"
-          :data="haojingItems"
-          border
-          size="small"
-          max-height="360"
-          @selection-change="function(rows){ haojingSelected = rows; }">
-          <el-table-column type="selection" width="45"></el-table-column>
-          <el-table-column prop="communityId" label="小区ID" width="80"></el-table-column>
-          <el-table-column prop="housetypeId" label="housetype_id" width="110"></el-table-column>
-          <el-table-column prop="buildingNo" label="楼栋号" width="80"></el-table-column>
-          <el-table-column prop="unitNo" label="单元号" width="80"></el-table-column>
-          <el-table-column prop="floor" label="楼层" width="70"></el-table-column>
-          <el-table-column prop="roomNo" label="房间号" min-width="160" show-overflow-tooltip></el-table-column>
-        </el-table>
+        <el-tabs v-if="haojingQueried && haojingItems.length" v-model="haojingTab" class="sync-tabs" @tab-click="onHaojingTabClick">
+          <el-tab-pane name="all">
+            <span slot="label">全部 ({{ haojingItems.length }})</span>
+            <el-table
+              ref="haojingTableAll"
+              :data="haojingItems"
+              border
+              size="small"
+              max-height="360"
+              @selection-change="function(rows){ haojingSelected = rows; }">
+              <el-table-column type="selection" width="45"></el-table-column>
+              <el-table-column prop="communityId" label="小区ID" width="80"></el-table-column>
+              <el-table-column prop="housetypeId" label="housetype_id" width="110"></el-table-column>
+              <el-table-column prop="buildingNo" label="楼栋号" width="80"></el-table-column>
+              <el-table-column prop="unitNo" label="单元号" width="80"></el-table-column>
+              <el-table-column prop="floor" label="楼层" width="70"></el-table-column>
+              <el-table-column prop="roomNo" label="房间号" min-width="160" show-overflow-tooltip></el-table-column>
+            </el-table>
+          </el-tab-pane>
+          <el-tab-pane name="new">
+            <span slot="label">新增 ({{ haojingDiffRemoteOnly.length }})</span>
+            <el-table
+              v-if="haojingDiffRemoteOnly.length"
+              ref="haojingTableNew"
+              :data="haojingDiffRemoteOnly"
+              border
+              size="small"
+              max-height="360"
+              @selection-change="function(rows){ haojingDiffRemoteSelected = rows; }">
+              <el-table-column type="selection" width="45"></el-table-column>
+              <el-table-column prop="communityId" label="小区ID" width="80"></el-table-column>
+              <el-table-column prop="housetypeId" label="housetype_id" width="110"></el-table-column>
+              <el-table-column prop="buildingNo" label="楼栋号" width="80"></el-table-column>
+              <el-table-column prop="unitNo" label="单元号" width="80"></el-table-column>
+              <el-table-column prop="floor" label="楼层" width="70"></el-table-column>
+              <el-table-column prop="roomNo" label="房间号" min-width="160" show-overflow-tooltip></el-table-column>
+            </el-table>
+            <div v-else class="sync-tab-empty">暂无新增：三方返回房间均已存在于本系统</div>
+          </el-tab-pane>
+          <el-tab-pane name="missing">
+            <span slot="label">缺失 ({{ haojingDiffLocalOnly.length }})</span>
+            <el-table
+              v-if="haojingDiffLocalOnly.length"
+              :data="haojingDiffLocalOnly"
+              border
+              size="small"
+              max-height="360">
+              <el-table-column prop="buildingId" label="楼栋ID" width="100" show-overflow-tooltip></el-table-column>
+              <el-table-column prop="buildingName" label="楼栋名称" width="90" show-overflow-tooltip></el-table-column>
+              <el-table-column prop="unitId" label="单元ID" width="100" show-overflow-tooltip></el-table-column>
+              <el-table-column prop="unitName" label="单元名称" width="90" show-overflow-tooltip></el-table-column>
+              <el-table-column prop="floorId" label="楼层ID" width="80" show-overflow-tooltip></el-table-column>
+              <el-table-column prop="floorName" label="楼层名称" width="90" show-overflow-tooltip></el-table-column>
+              <el-table-column prop="roomId" label="房间ID" min-width="110" show-overflow-tooltip></el-table-column>
+              <el-table-column prop="roomName" label="房间名称" min-width="120" show-overflow-tooltip></el-table-column>
+            </el-table>
+            <div v-else class="sync-tab-empty">暂无缺失：本系统没有三方未返回的额外房间</div>
+          </el-tab-pane>
+        </el-tabs>
         <div v-else-if="haojingEmptyHint" style="padding:24px;text-align:center;color:#8c8c8c;font-size:13px">{{ haojingEmptyHint }}</div>
       </div>
       <span slot="footer">
         <el-button size="small" @click="haojingVisible=false">取消</el-button>
-        <el-button type="primary" size="small" :disabled="!canConfirmHaojingSync" @click="confirmHaojingSync">确认同步</el-button>
+        <el-button type="primary" plain size="small" :disabled="!canHaojingSyncAll" @click="confirmHaojingSyncAll">全部同步</el-button>
+        <el-button type="primary" size="small" :disabled="!canHaojingSyncSelected" @click="confirmHaojingSyncSelected">同步选中</el-button>
       </span>
     </el-dialog>
 
@@ -181,35 +227,88 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue"
         </div>
         <div class="sync-query-row">
           <span style="font-size:13px;color:#595959;white-space:nowrap">配送主体 ID</span>
-          <el-input v-model="yuefanPrincipalId" placeholder="请输入 principalId，如 1151403363594432" size="small" clearable style="width:280px" @keyup.enter.native="queryYuefan"></el-input>
+          <el-input v-model="yuefanPrincipalId" placeholder="请输入 principalId，如 101" size="small" clearable style="width:280px" @keyup.enter.native="queryYuefan"></el-input>
           <el-button type="primary" size="small" :disabled="!yuefanPrincipalIdTrimmed" @click="queryYuefan">查询</el-button>
         </div>
 
-        <el-table
-          v-if="yuefanQueried"
-          ref="yuefanTable"
-          :data="yuefanItems"
-          border
-          size="small"
-          max-height="420"
-          style="width:100%"
-          @selection-change="function(rows){ yuefanSelected = rows; }">
-          <el-table-column type="selection" width="45" fixed="left"></el-table-column>
-          <el-table-column prop="landmarkId" label="点位ID（房间ID）" min-width="130" show-overflow-tooltip></el-table-column>
-          <el-table-column prop="landmarkName" label="点位名称（房间名称）" min-width="150" show-overflow-tooltip></el-table-column>
-          <el-table-column prop="poseText" label="点位坐标（x,y,弧度）" min-width="150" show-overflow-tooltip></el-table-column>
-          <el-table-column prop="type" label="点位类型" width="88"></el-table-column>
-          <el-table-column prop="mapId" label="地图ID" min-width="110" show-overflow-tooltip></el-table-column>
-          <el-table-column prop="mapName" label="地图名称" min-width="120" show-overflow-tooltip></el-table-column>
-          <el-table-column prop="floor" label="楼层" width="64" align="center"></el-table-column>
-          <el-table-column prop="unitId" label="单元ID" min-width="100" show-overflow-tooltip></el-table-column>
-          <el-table-column prop="unitName" label="单元名称" min-width="110" show-overflow-tooltip></el-table-column>
-        </el-table>
+        <el-tabs v-if="yuefanQueried && yuefanItems.length" v-model="yuefanTab" class="sync-tabs" @tab-click="onYuefanTabClick">
+          <el-tab-pane name="all">
+            <span slot="label">全部 ({{ yuefanItems.length }})</span>
+            <el-table
+              ref="yuefanTableAll"
+              :data="yuefanItems"
+              border
+              size="small"
+              max-height="420"
+              style="width:100%"
+              @selection-change="function(rows){ yuefanSelected = rows; }">
+              <el-table-column type="selection" width="45" fixed="left"></el-table-column>
+              <el-table-column prop="buildingId" label="楼栋ID" min-width="100" show-overflow-tooltip></el-table-column>
+              <el-table-column prop="buildingName" label="楼栋名称" min-width="110" show-overflow-tooltip></el-table-column>
+              <el-table-column prop="landmarkId" label="点位ID（房间ID）" min-width="130" show-overflow-tooltip></el-table-column>
+              <el-table-column prop="landmarkName" label="点位名称（房间名称）" min-width="150" show-overflow-tooltip></el-table-column>
+              <el-table-column prop="poseText" label="点位坐标（x,y,弧度）" min-width="150" show-overflow-tooltip></el-table-column>
+              <el-table-column prop="type" label="点位类型" width="88"></el-table-column>
+              <el-table-column prop="mapId" label="地图ID" min-width="110" show-overflow-tooltip></el-table-column>
+              <el-table-column prop="mapName" label="地图名称" min-width="120" show-overflow-tooltip></el-table-column>
+              <el-table-column prop="floor" label="楼层" width="64" align="center"></el-table-column>
+              <el-table-column prop="unitId" label="单元ID" min-width="100" show-overflow-tooltip></el-table-column>
+              <el-table-column prop="unitName" label="单元名称" min-width="110" show-overflow-tooltip></el-table-column>
+            </el-table>
+          </el-tab-pane>
+          <el-tab-pane name="new">
+            <span slot="label">新增 ({{ yuefanDiffRemoteOnly.length }})</span>
+            <el-table
+              v-if="yuefanDiffRemoteOnly.length"
+              ref="yuefanTableNew"
+              :data="yuefanDiffRemoteOnly"
+              border
+              size="small"
+              max-height="420"
+              style="width:100%"
+              @selection-change="function(rows){ yuefanDiffRemoteSelected = rows; }">
+              <el-table-column type="selection" width="45" fixed="left"></el-table-column>
+              <el-table-column prop="buildingId" label="楼栋ID" min-width="100" show-overflow-tooltip></el-table-column>
+              <el-table-column prop="buildingName" label="楼栋名称" min-width="110" show-overflow-tooltip></el-table-column>
+              <el-table-column prop="landmarkId" label="点位ID（房间ID）" min-width="130" show-overflow-tooltip></el-table-column>
+              <el-table-column prop="landmarkName" label="点位名称（房间名称）" min-width="150" show-overflow-tooltip></el-table-column>
+              <el-table-column prop="poseText" label="点位坐标（x,y,弧度）" min-width="150" show-overflow-tooltip></el-table-column>
+              <el-table-column prop="type" label="点位类型" width="88"></el-table-column>
+              <el-table-column prop="mapId" label="地图ID" min-width="110" show-overflow-tooltip></el-table-column>
+              <el-table-column prop="mapName" label="地图名称" min-width="120" show-overflow-tooltip></el-table-column>
+              <el-table-column prop="floor" label="楼层" width="64" align="center"></el-table-column>
+              <el-table-column prop="unitId" label="单元ID" min-width="100" show-overflow-tooltip></el-table-column>
+              <el-table-column prop="unitName" label="单元名称" min-width="110" show-overflow-tooltip></el-table-column>
+            </el-table>
+            <div v-else class="sync-tab-empty">暂无新增：三方返回房间均已存在于本系统</div>
+          </el-tab-pane>
+          <el-tab-pane name="missing">
+            <span slot="label">缺失 ({{ yuefanDiffLocalOnly.length }})</span>
+            <el-table
+              v-if="yuefanDiffLocalOnly.length"
+              :data="yuefanDiffLocalOnly"
+              border
+              size="small"
+              max-height="420"
+              style="width:100%">
+              <el-table-column prop="buildingId" label="楼栋ID" min-width="100" show-overflow-tooltip></el-table-column>
+              <el-table-column prop="buildingName" label="楼栋名称" min-width="100" show-overflow-tooltip></el-table-column>
+              <el-table-column prop="unitId" label="单元ID" min-width="100" show-overflow-tooltip></el-table-column>
+              <el-table-column prop="unitName" label="单元名称" min-width="100" show-overflow-tooltip></el-table-column>
+              <el-table-column prop="floorId" label="楼层ID" width="80" show-overflow-tooltip></el-table-column>
+              <el-table-column prop="floorName" label="楼层名称" width="90" show-overflow-tooltip></el-table-column>
+              <el-table-column prop="roomId" label="房间ID" min-width="110" show-overflow-tooltip></el-table-column>
+              <el-table-column prop="roomName" label="房间名称" min-width="120" show-overflow-tooltip></el-table-column>
+            </el-table>
+            <div v-else class="sync-tab-empty">暂无缺失：本系统没有三方未返回的额外房间</div>
+          </el-tab-pane>
+        </el-tabs>
         <div v-else-if="yuefanEmptyHint" style="padding:24px;text-align:center;color:#8c8c8c;font-size:13px">{{ yuefanEmptyHint }}</div>
       </div>
       <span slot="footer">
         <el-button size="small" @click="yuefanVisible=false">取消</el-button>
-        <el-button type="primary" size="small" :disabled="!canConfirmYuefanSync" @click="confirmYuefanSync">确认同步</el-button>
+        <el-button type="primary" plain size="small" :disabled="!canYuefanSyncAll" @click="confirmYuefanSyncAll">全部同步</el-button>
+        <el-button type="primary" size="small" :disabled="!canYuefanSyncSelected" @click="confirmYuefanSyncSelected">同步选中</el-button>
       </span>
     </el-dialog>
   </div>
@@ -219,8 +318,9 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue"
 <script src="https://unpkg.com/element-ui@2.15.13/lib/index.js"></script>
 <script src="../../../C端外卖场景-20260806/02-Prototype/demo/js/mock-data.js?v=20260819"></script>
 <script src="js/admin-community-list.js?v=20260819"></script>
-<script src="js/admin-community-haojing-sync.js?v=20260819"></script>
-<script src="js/admin-community-yuefan-sync.js?v=20260819"></script>
+<script src="js/admin-community-haojing-sync.js?v=20260820"></script>
+<script src="js/admin-community-yuefan-sync.js?v=20260820"></script>
+<script src="js/admin-community-sync-diff.js?v=20260820b"></script>
 <script>
 new Vue({
   el: '#app',
@@ -238,6 +338,10 @@ new Vue({
       haojingSelected: [],
       haojingQueried: false,
       haojingEmptyHint: '',
+      haojingTab: 'all',
+      haojingDiffRemoteOnly: [],
+      haojingDiffLocalOnly: [],
+      haojingDiffRemoteSelected: [],
       yuefanVisible: false,
       yuefanTarget: null,
       yuefanPrincipalId: '',
@@ -245,6 +349,10 @@ new Vue({
       yuefanSelected: [],
       yuefanQueried: false,
       yuefanEmptyHint: '',
+      yuefanTab: 'all',
+      yuefanDiffRemoteOnly: [],
+      yuefanDiffLocalOnly: [],
+      yuefanDiffRemoteSelected: [],
     };
   },
   computed: {
@@ -261,11 +369,29 @@ new Vue({
     yuefanPrincipalIdTrimmed: function () {
       return (this.yuefanPrincipalId || '').trim();
     },
-    canConfirmHaojingSync: function () {
-      return this.haojingQueried && this.haojingSelected && this.haojingSelected.length > 0;
+    canHaojingSyncAll: function () {
+      if (!this.haojingQueried || this.haojingTab === 'missing') return false;
+      if (this.haojingTab === 'new') return this.haojingDiffRemoteOnly.length > 0;
+      return this.haojingItems.length > 0;
     },
-    canConfirmYuefanSync: function () {
-      return this.yuefanQueried && this.yuefanSelected && this.yuefanSelected.length > 0;
+    canHaojingSyncSelected: function () {
+      if (!this.haojingQueried || this.haojingTab === 'missing') return false;
+      if (this.haojingTab === 'new') {
+        return this.haojingDiffRemoteSelected && this.haojingDiffRemoteSelected.length > 0;
+      }
+      return this.haojingSelected && this.haojingSelected.length > 0;
+    },
+    canYuefanSyncAll: function () {
+      if (!this.yuefanQueried || this.yuefanTab === 'missing') return false;
+      if (this.yuefanTab === 'new') return this.yuefanDiffRemoteOnly.length > 0;
+      return this.yuefanItems.length > 0;
+    },
+    canYuefanSyncSelected: function () {
+      if (!this.yuefanQueried || this.yuefanTab === 'missing') return false;
+      if (this.yuefanTab === 'new') {
+        return this.yuefanDiffRemoteSelected && this.yuefanDiffRemoteSelected.length > 0;
+      }
+      return this.yuefanSelected && this.yuefanSelected.length > 0;
     },
   },
   methods: {
@@ -290,6 +416,10 @@ new Vue({
       this.haojingSelected = [];
       this.haojingQueried = false;
       this.haojingEmptyHint = '';
+      this.haojingTab = 'all';
+      this.haojingDiffRemoteOnly = [];
+      this.haojingDiffLocalOnly = [];
+      this.haojingDiffRemoteSelected = [];
       this.haojingVisible = true;
     },
     resetHaojingDialog: function () {
@@ -299,6 +429,38 @@ new Vue({
       this.haojingSelected = [];
       this.haojingQueried = false;
       this.haojingEmptyHint = '';
+      this.haojingTab = 'all';
+      this.haojingDiffRemoteOnly = [];
+      this.haojingDiffLocalOnly = [];
+      this.haojingDiffRemoteSelected = [];
+    },
+    applyHaojingDiff: function () {
+      var res = diffHaojingRooms(this.haojingTarget.id, this.haojingItems);
+      if (!res.ok) {
+        this.haojingDiffRemoteOnly = [];
+        this.haojingDiffLocalOnly = [];
+        return res;
+      }
+      this.haojingDiffRemoteOnly = res.remoteOnly || [];
+      this.haojingDiffLocalOnly = res.localOnly || [];
+      this.haojingDiffRemoteSelected = [];
+      return res;
+    },
+    selectHaojingTabRows: function (tabName) {
+      var self = this;
+      this.$nextTick(function () {
+        if (tabName === 'all' && self.$refs.haojingTableAll) {
+          self.$refs.haojingTableAll.clearSelection();
+          self.$refs.haojingTableAll.toggleAllSelection();
+        }
+        if (tabName === 'new' && self.$refs.haojingTableNew && self.haojingDiffRemoteOnly.length) {
+          self.$refs.haojingTableNew.clearSelection();
+          self.$refs.haojingTableNew.toggleAllSelection();
+        }
+      });
+    },
+    onHaojingTabClick: function (tab) {
+      this.selectHaojingTabRows(tab.name);
     },
     queryHaojing: function () {
       var self = this;
@@ -309,24 +471,32 @@ new Vue({
       }
       this.haojingItems = res.items || [];
       this.haojingQueried = true;
+      this.haojingTab = 'all';
       if (!this.haojingItems.length) {
         this.haojingEmptyHint = '未查询到房间，请更换 SN 后重试';
         this.haojingSelected = [];
+        this.haojingDiffRemoteOnly = [];
+        this.haojingDiffLocalOnly = [];
         return;
       }
       this.haojingEmptyHint = '';
-      this.$nextTick(function () {
-        var table = self.$refs.haojingTable;
-        if (table) table.toggleAllSelection();
-      });
-      this.$message.success('查询成功，共 ' + this.haojingItems.length + ' 条');
+      var diffRes = this.applyHaojingDiff();
+      if (!diffRes.ok) {
+        this.$message.warning(diffRes.message);
+        return;
+      }
+      this.selectHaojingTabRows('all');
+      this.$message.success('查询成功：全部 ' + this.haojingItems.length + ' 条，新增 ' + this.haojingDiffRemoteOnly.length + ' 条，缺失 ' + this.haojingDiffLocalOnly.length + ' 条');
     },
-    confirmHaojingSync: function () {
+    runHaojingSync: function (items) {
       var self = this;
-      if (!this.canConfirmHaojingSync) return;
-      this.$confirm('确认将勾选的 ' + this.haojingSelected.length + ' 条房间同步到「' + this.haojingTarget.name + '」？已存在条目将跳过。', '确认同步', { type: 'warning' })
+      if (!items || !items.length) {
+        this.$message.warning('没有可同步的房间');
+        return;
+      }
+      this.$confirm('确认将 ' + items.length + ' 条房间同步到「' + this.haojingTarget.name + '」？已存在条目将跳过。', '确认同步', { type: 'warning' })
         .then(function () {
-          var res = syncHaojingRooms(self.haojingTarget.id, self.haojingSnTrimmed, self.haojingSelected);
+          var res = syncHaojingRooms(self.haojingTarget.id, self.haojingSnTrimmed, items);
           if (!res.ok) {
             self.$message.error(res.message);
             return;
@@ -337,6 +507,16 @@ new Vue({
         })
         .catch(function () {});
     },
+    confirmHaojingSyncAll: function () {
+      if (!this.canHaojingSyncAll) return;
+      var items = this.haojingTab === 'new' ? this.haojingDiffRemoteOnly : this.haojingItems;
+      this.runHaojingSync(items);
+    },
+    confirmHaojingSyncSelected: function () {
+      if (!this.canHaojingSyncSelected) return;
+      var items = this.haojingTab === 'new' ? this.haojingDiffRemoteSelected : this.haojingSelected;
+      this.runHaojingSync(items);
+    },
     openYuefanDialog: function (row) {
       this.yuefanTarget = row;
       this.yuefanPrincipalId = row.yuefanPrincipalId || '';
@@ -344,6 +524,10 @@ new Vue({
       this.yuefanSelected = [];
       this.yuefanQueried = false;
       this.yuefanEmptyHint = '';
+      this.yuefanTab = 'all';
+      this.yuefanDiffRemoteOnly = [];
+      this.yuefanDiffLocalOnly = [];
+      this.yuefanDiffRemoteSelected = [];
       this.yuefanVisible = true;
     },
     resetYuefanDialog: function () {
@@ -353,9 +537,40 @@ new Vue({
       this.yuefanSelected = [];
       this.yuefanQueried = false;
       this.yuefanEmptyHint = '';
+      this.yuefanTab = 'all';
+      this.yuefanDiffRemoteOnly = [];
+      this.yuefanDiffLocalOnly = [];
+      this.yuefanDiffRemoteSelected = [];
+    },
+    applyYuefanDiff: function () {
+      var res = diffYuefanRooms(this.yuefanTarget.id, this.yuefanItems);
+      if (!res.ok) {
+        this.yuefanDiffRemoteOnly = [];
+        this.yuefanDiffLocalOnly = [];
+        return res;
+      }
+      this.yuefanDiffRemoteOnly = res.remoteOnly || [];
+      this.yuefanDiffLocalOnly = res.localOnly || [];
+      this.yuefanDiffRemoteSelected = [];
+      return res;
+    },
+    selectYuefanTabRows: function (tabName) {
+      var self = this;
+      this.$nextTick(function () {
+        if (tabName === 'all' && self.$refs.yuefanTableAll) {
+          self.$refs.yuefanTableAll.clearSelection();
+          self.$refs.yuefanTableAll.toggleAllSelection();
+        }
+        if (tabName === 'new' && self.$refs.yuefanTableNew && self.yuefanDiffRemoteOnly.length) {
+          self.$refs.yuefanTableNew.clearSelection();
+          self.$refs.yuefanTableNew.toggleAllSelection();
+        }
+      });
+    },
+    onYuefanTabClick: function (tab) {
+      this.selectYuefanTabRows(tab.name);
     },
     queryYuefan: function () {
-      var self = this;
       var res = queryYuefanRooms(this.yuefanPrincipalId);
       if (!res.ok) {
         this.$message.warning(res.message);
@@ -363,24 +578,32 @@ new Vue({
       }
       this.yuefanItems = res.items || [];
       this.yuefanQueried = true;
+      this.yuefanTab = 'all';
       if (!this.yuefanItems.length) {
         this.yuefanEmptyHint = '未查询到房间，请更换 principalId 后重试';
         this.yuefanSelected = [];
+        this.yuefanDiffRemoteOnly = [];
+        this.yuefanDiffLocalOnly = [];
         return;
       }
       this.yuefanEmptyHint = '';
-      this.$nextTick(function () {
-        var table = self.$refs.yuefanTable;
-        if (table) table.toggleAllSelection();
-      });
-      this.$message.success('查询成功，共 ' + this.yuefanItems.length + ' 条');
+      var diffRes = this.applyYuefanDiff();
+      if (!diffRes.ok) {
+        this.$message.warning(diffRes.message);
+        return;
+      }
+      this.selectYuefanTabRows('all');
+      this.$message.success('查询成功：全部 ' + this.yuefanItems.length + ' 条，新增 ' + this.yuefanDiffRemoteOnly.length + ' 条，缺失 ' + this.yuefanDiffLocalOnly.length + ' 条');
     },
-    confirmYuefanSync: function () {
+    runYuefanSync: function (items) {
       var self = this;
-      if (!this.canConfirmYuefanSync) return;
-      this.$confirm('确认将勾选的 ' + this.yuefanSelected.length + ' 条房间同步到「' + this.yuefanTarget.name + '」？已存在条目将跳过。', '确认同步', { type: 'warning' })
+      if (!items || !items.length) {
+        this.$message.warning('没有可同步的房间');
+        return;
+      }
+      this.$confirm('确认将 ' + items.length + ' 条房间同步到「' + this.yuefanTarget.name + '」？已存在条目将跳过。', '确认同步', { type: 'warning' })
         .then(function () {
-          var res = syncYuefanRooms(self.yuefanTarget.id, self.yuefanPrincipalIdTrimmed, self.yuefanSelected);
+          var res = syncYuefanRooms(self.yuefanTarget.id, self.yuefanPrincipalIdTrimmed, items);
           if (!res.ok) {
             self.$message.error(res.message);
             return;
@@ -390,6 +613,16 @@ new Vue({
           self.refresh();
         })
         .catch(function () {});
+    },
+    confirmYuefanSyncAll: function () {
+      if (!this.canYuefanSyncAll) return;
+      var items = this.yuefanTab === 'new' ? this.yuefanDiffRemoteOnly : this.yuefanItems;
+      this.runYuefanSync(items);
+    },
+    confirmYuefanSyncSelected: function () {
+      if (!this.canYuefanSyncSelected) return;
+      var items = this.yuefanTab === 'new' ? this.yuefanDiffRemoteSelected : this.yuefanSelected;
+      this.runYuefanSync(items);
     },
   },
   mounted: function () {

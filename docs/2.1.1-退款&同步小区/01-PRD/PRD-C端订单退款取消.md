@@ -2,14 +2,14 @@
 
 | 项目 | 内容 |
 |------|------|
-| **文档版本** | v1.2 |
-| **最后更新** | 2026-08-19 |
+| **文档版本** | v1.4 |
+| **最后更新** | 2026-08-20 |
 | **作者** | 产品团队 |
 | **状态** | 待审核 |
 | **关联文档** | [C端外卖场景-20260806](../C端外卖场景-20260806/01-PRD/PRD-C端外卖场景.md)（基线：后台租赁/外卖分菜单、订单模型）；[C端二期-途径点-20260630](../C端二期-途径点-20260630/01-PRD/PRD-C端二期-平面点与途径点租赁.md)（租赁子波次模型）；[C端小程序改造-20260612](../C端小程序改造-20260612/01-PRD/PRD-C端共享运力小程序改造.md)（退款字段 §7.3）；[接口契约-C端订单退款取消.md](接口契约-C端订单退款取消.md)；[研发移交映射.md](研发移交映射.md)；[开放物流平台对接指南 §8](reference/开放物流平台%20-%20机器人配送接口对接指南.md) |
 | **交互原型** | [../02-Prototype/index.html](../02-Prototype/index.html) |
 
-> **版本说明**：本文件夹为**增量交付**。v1.0 含退款/取消；v1.1 增量含后台小区列表与豪鲸同步房间；v1.2 增量含**强制取消订单**（四步同步事务）与**同步房间（越凡）**。完整外卖履约、租赁途径点等见基线 PRD。
+> **版本说明**：本文件夹为**增量交付**。v1.0 含退款/取消；v1.1 增量含后台小区列表与豪鲸同步房间；v1.2 增量含**强制取消订单**（四步同步事务）与**同步房间（越凡）**；v1.3 增量含同步弹窗**全部同步 / 同步选中**及越凡楼栋字段展示；v1.4 查询后直接展示**全部 / 新增 / 缺失**三 Tab，移除「查询差异」按钮。完整外卖履约、租赁途径点等见基线 PRD。
 
 ---
 
@@ -137,8 +137,8 @@ flowchart TB
 | 后台·外卖订单详情·退款与取消 | <ol><li>「支付与退款」区块规则同租赁页。</li><li>顶栏增加「发起退款」「强制取消订单」，规则同列表。</li><li>外卖详情展示收货信息、外卖员信息、履约照片等区块。</li><li>操作日志规则同租赁页。</li></ol> | [admin/C端外卖订单.html](../02-Prototype/admin/C端外卖订单.html) |
 | 小程序·外卖订单详情·退款信息 | <ol><li>支付信息区在 <code>hasRefundInfo</code> 为 true 时展示退款子段。</li><li>字段：退款单号（可复制）、退款状态、退款成功时间。</li><li>独立退款时状态区仍为原订单状态（如「订单已完成」），不改为已取消。</li></ol> | [demo/takeout-detail.html](../02-Prototype/demo/takeout-detail.html) |
 | 小程序·租赁订单详情·退款信息 | <ol><li>途径点详情支付信息区对齐：退款单号、退款状态、退款成功时间。</li><li>独立退款后订单仍为 <code>in_progress</code> 等原状态，履约流程继续。</li></ol> | [demo/rental-detail-waypoints.html](../02-Prototype/demo/rental-detail-waypoints.html) |
-| 后台·小区列表·同步房间（豪鲸） | <ol><li>列表「操作」列「设置」下拉增加「同步房间（豪鲸）」。</li><li>弹窗输入无人车 SN，点击「查询」调用豪鲸接口。</li><li>结果表展示：小区ID、housetype_id、楼栋号、单元号、楼层、房间号；<strong>默认全选</strong>，支持取消勾选。</li><li>点击「确认同步」：仅将勾选条目写入<strong>当前列表行小区</strong>地址树；顺序为新增楼栋 → 单元 → 房间。</li><li>已存在条目跳过，不更新；Toast 汇总「新增 X 条，跳过 Y 条」。</li><li>关闭弹窗清空查询态。</li></ol> | [admin/小区列表.html](../02-Prototype/admin/小区列表.html) |
-| 后台·小区列表·同步房间（越凡） | <ol><li>「设置」下拉增加「同步房间（越凡）」，独立弹窗。</li><li>弹窗输入配送主体 ID（<code>principalId</code>），点击「查询」调用 BFF 聚合接口（串联越凡 §8 场地与地图管理）。</li><li>结果表展示越凡点位字段：<code>landmarkId</code>、<code>landmarkName</code>、<code>pose</code>、<code>type</code>、<code>mapId</code>、<code>mapName</code>、<code>floor</code>、<code>unitId</code>、<code>unitName</code>；<strong>默认全选</strong>。</li><li>点击「确认同步」：按单元/房间写入地址树；<code>landmarkId</code>→房间 ID、<code>landmarkName</code>→房间名称；同步 <code>mapId</code>/<code>mapName</code> 等扩展字段；Toast 汇总；写入 <code>yuefanPrincipalId</code>。</li><li>关闭弹窗清空查询态。</li></ol> | 同上 |
+| 后台·小区列表·同步房间（豪鲸） | <ol><li>列表「操作」列「设置」下拉增加「同步房间（豪鲸）」。</li><li>弹窗输入无人车 SN，点击「查询」调用 BFF 预览接口，同时拉取三方数据并对比本系统地址树。</li><li>查询成功后展示三个 Tab：<strong>全部</strong>（三方返回全部房间）、<strong>新增</strong>（本系统无、三方有，可勾选同步）、<strong>缺失</strong>（本系统有、三方无，只读）。</li><li>「全部」「新增」Tab 表格默认全选；列含小区ID、housetype_id、楼栋号、单元号、楼层、房间号。</li><li>底部按钮：<strong>全部同步</strong>（当前 Tab 全部可同步行）、<strong>同步选中</strong>（仅勾选行）；「缺失」Tab 下同步按钮 disabled。</li><li>已存在条目跳过；Toast 汇总「新增 X 条，跳过 Y 条」。</li></ol> | [admin/小区列表.html](../02-Prototype/admin/小区列表.html) |
+| 后台·小区列表·同步房间（越凡） | <ol><li>「设置」下拉增加「同步房间（越凡）」，独立弹窗。</li><li>弹窗输入 <code>principalId</code>，点击「查询」；三 Tab 规则同豪鲸弹窗。</li><li>结果表展示：<code>buildingId</code>、<code>buildingName</code>、<code>landmarkId</code>、<code>landmarkName</code>、<code>pose</code>、<code>type</code>、<code>mapId</code>、<code>mapName</code>、<code>floor</code>、<code>unitId</code>、<code>unitName</code>。</li><li>同步写入 <code>mapId</code>、<code>mapName</code>、<code>type</code> 等扩展字段；写入 <code>yuefanPrincipalId</code>。</li></ol> | 同上 |
 
 ---
 
@@ -204,8 +204,13 @@ flowchart TB
 | 字段 | 类型 | 必填 | 说明 | 校验 / 交互 |
 |------|------|------|------|-------------|
 | 无人车 SN | 文本 | 查询时必填 | 车辆序列号 | trim；空时「查询」disabled |
-| 查询按钮 | 按钮 | — | 调用豪鲸查询 | 无结果 Toast 提示 |
-| 结果表 | 表格多选 | — | 豪鲸返回房间列表 | 默认全选；至少 1 条方可同步 |
+| 查询按钮 | 按钮 | — | 调用 BFF 预览（三方查询 + 地址树对比） | 无结果 Toast 提示；成功展示三 Tab |
+| 结果 Tab | Tab ×3 | — | **全部** / **新增** / **缺失** | 默认停留「全部」；Tab 标题展示条数 |
+| 全部 Tab | 表格多选 | — | 三方返回全部房间 | 默认全选；可全部同步/同步选中 |
+| 新增 Tab | 表格多选 | — | 本系统无、三方有 | 默认全选；可全部同步/同步选中 |
+| 缺失 Tab | 表格只读 | — | 本系统有、三方无 | 无勾选列；同步按钮 disabled；列按本系统地址树字段展示（见下表） |
+| 全部同步 | 按钮 | — | 同步当前 Tab 全部可同步行 | 「全部」Tab=全部查询结果；「新增」Tab=全部新增项 |
+| 同步选中 | 按钮 | — | 仅同步当前 Tab 勾选行 | 至少勾选 1 条；「缺失」Tab disabled |
 
 **结果表列**
 
@@ -218,6 +223,19 @@ flowchart TB
 | 楼层 | `floor` | 写入房间字段 `floor`，**不单独建楼层节点** |
 | 房间号 | `roomNo` | 本系统房间名称 |
 
+**缺失 Tab 列（本系统字段 · 豪鲸 / 越凡共用）**
+
+| 列名 | 本系统字段 | 说明 |
+|------|------------|------|
+| 楼栋ID | `building.id` | 本系统楼栋 ID |
+| 楼栋名称 | `building.name` | 本系统楼栋名称 |
+| 单元ID | `unit.id` | 本系统单元 ID |
+| 单元名称 | `unit.name` | 本系统单元名称 |
+| 楼层ID | `room.floorId` 或 `room.floor` | 楼层无独立节点时取房间 `floor` |
+| 楼层名称 | `room.floorName` 或 `room.floor` | 同上 |
+| 房间ID | `room.id` | 本系统房间 ID |
+| 房间名称 | `room.name` | 本系统房间名称 |
+
 ### 5.6 同步规则（仅新增 · 豪鲸 / 越凡共用）
 
 | 项 | 规则 |
@@ -228,6 +246,7 @@ flowchart TB
 | 判重（豪鲸） | 同小区下：楼栋号 + 单元号 + 楼层 + 房间号 |
 | 判重（越凡） | 同小区下：`yuefanLandmarkId`（`landmarkId`）为主键；辅以单元/楼层/房间名称 |
 | 已存在 | 跳过，不更新字段 |
+| Tab 对比 | 查询时 BFF 一次返回三份列表；「新增」可同步，「缺失」只读 |
 | 映射更新 | 同步成功后更新对应映射字段；若与旧值不同，以本次为准并记日志 |
 
 ### 5.7 同步房间（越凡）· 字段映射与弹窗
@@ -245,19 +264,25 @@ flowchart TB
 | `floor` | 点位归属地图所属楼层 | 房间 `floor` |
 | `unitId` | 点位归属楼栋单元 ID，即单元 ID | 单元 `yuefanUnitId` / 单元 `id` |
 | `unitName` | 楼栋单元名称（例：1栋1单元） | 单元 `yuefanUnitName`；解析楼栋号/单元号写入地址树 |
+| `buildingId` | 场地/楼栋 ID | 楼栋 `yuefanBuildingId` |
+| `buildingName` | 场地/楼栋名称 | 楼栋 `yuefanBuildingName` |
 
 **弹窗输入**
 
 | 字段 | 类型 | 必填 | 说明 | 校验 / 交互 |
 |------|------|------|------|-------------|
 | 配送主体 ID | 文本 | 查询时必填 | 越凡 `principalId` | trim；空时「查询」disabled |
-| 查询按钮 | 按钮 | — | 调用 BFF 聚合查询（§8 buildingList → unitInfo → deliverPoint） | 无结果 Toast 提示 |
-| 结果表 | 表格多选 | — | 归一化点位列表 | 默认全选；至少 1 条方可同步 |
+| 查询按钮 | 按钮 | — | 调用 BFF 预览（§8 聚合 + 地址树对比） | 无结果 Toast 提示；成功展示三 Tab |
+| 结果 Tab | Tab ×3 | — | **全部** / **新增** / **缺失** | 规则同 §5.5 |
+| 全部同步 | 按钮 | — | 同步当前 Tab 全部可同步行 | 规则同 §5.5 |
+| 同步选中 | 按钮 | — | 仅同步当前 Tab 勾选行 | 规则同 §5.5 |
 
 **结果表列（供勾选时查看）**
 
 | 列名 | 越凡字段 | 说明 |
 |------|----------|------|
+| 楼栋ID | `buildingId` | 场地/楼栋 ID |
+| 楼栋名称 | `buildingName` | 场地/楼栋名称 |
 | 点位ID（房间ID） | `landmarkId` | 配送点唯一 ID |
 | 点位名称（房间名称） | `landmarkName` | 写入房间名称 |
 | 点位坐标（x,y,弧度） | `pose` | 展示为 `x, y, 弧度` |
@@ -280,6 +305,8 @@ flowchart TB
 | `yuefanMapName` | 地图名称 |
 | `yuefanUnitId` | 单元 ID |
 | `yuefanUnitName` | 单元名称 |
+| `yuefanBuildingId` | 楼栋 ID |
+| `yuefanBuildingName` | 楼栋名称 |
 
 ---
 
@@ -307,11 +334,13 @@ flowchart TB
 | AC-HJ-005 | SN 为空或无结果不可同步（§5.5） |
 | AC-HJ-006 | 同步成功后当前行小区写入 `haojingCommunityId`（§5.6） |
 | AC-YF-001 | 小区列表「设置」含「同步房间（越凡）」（§4） |
-| AC-YF-002 | 输入 principalId 查询后默认全选；结果表展示 §5.7 全部 9 列字段 |
+| AC-YF-002 | 输入 principalId 查询后默认全选；结果表展示 §5.7 全部 11 列字段 |
 | AC-YF-003 | 部分勾选同步，仅新增勾选房间（§5.6） |
 | AC-YF-004 | 重复同步相同 landmarkId 全部跳过（§5.6） |
 | AC-YF-005 | principalId 为空或无结果不可同步（§5.7） |
 | AC-YF-006 | 同步成功后当前行小区写入 `yuefanPrincipalId`；房间含 `yuefanMapId`、`yuefanMapName`、`yuefanLandmarkType`（§5.7） |
+| AC-HJ-007 | 查询后展示「全部 / 新增 / 缺失」三 Tab；「缺失」Tab 按本系统楼栋/单元/楼层/房间 ID+名称展示（§5.5） |
+| AC-YF-007 | 越凡「全部」「新增」Tab 含楼栋ID/名称；三 Tab 与缺失列规则同豪鲸（§5.5 / §5.7） |
 
 ---
 
@@ -319,6 +348,8 @@ flowchart TB
 
 | 版本 | 日期 | 作者 | 变更内容 |
 |------|------|------|----------|
+| v1.4 | 2026-08-20 | 产品团队 | 移除「查询差异」；查询后直接展示全部/新增/缺失三 Tab；缺失 Tab 按本系统八列展示 |
+| v1.3 | 2026-08-20 | 产品团队 | 同步弹窗增加「全部同步」「同步选中」；越凡列表补充楼栋ID/名称 |
 | v1.2 | 2026-08-19 | 产品团队 | 强制取消四步顺序调整；退款限租赁/外卖；越凡同步 mapId/mapName/type；修复小程序原型路径 |
 | v1.1 | 2026-08-13 | 产品团队 | 新增后台小区列表、豪鲸同步房间（仅新增地址树、楼层为房间字段、haojingCommunityId 映射） |
 | v1.0 | 2026-08-12 | 产品团队 | 初稿：后台退款/取消、C 端+后台退款展示、增量版本目录 |

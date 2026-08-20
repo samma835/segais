@@ -2,8 +2,8 @@
 
 | 项目 | 内容 |
 |------|------|
-| **文档版本** | v1.2 |
-| **最后更新** | 2026-08-19 |
+| **文档版本** | v1.4 |
+| **最后更新** | 2026-08-20 |
 | **基线契约** | [C端外卖场景-20260806/接口契约](../C端外卖场景-20260806/01-PRD/接口契约-C端外卖场景.md)、[C端二期-途径点](../C端二期-途径点-20260630/01-PRD/接口契约-C端二期-途径点.md) |
 | **关联 PRD** | [PRD-C端订单退款取消.md](PRD-C端订单退款取消.md) |
 
@@ -11,7 +11,7 @@
 
 ## 1. 概述
 
-本期在既有 C 端订单读接口基础上，新增**运营后台**写接口：独立退款、**强制取消**订单；v1.1 新增豪鲸房间查询与小区地址同步；v1.2 取消语义升级与越凡房间查询/同步。
+本期在既有 C 端订单读接口基础上，新增**运营后台**写接口：独立退款、**强制取消**订单；v1.1 新增豪鲸房间查询与小区地址同步；v1.2 取消语义升级与越凡房间查询/同步；v1.3 同步弹窗双按钮语义；v1.4 查询预览一次返回**全部 / 新增 / 缺失**三份列表。
 
 ---
 
@@ -47,7 +47,51 @@
 
 ---
 
-## 3. 运营后台 · 同步豪鲸房间
+## 3. 运营后台 · 豪鲸房间同步预览
+
+### `GET /admin/communities/{communityId}/rooms/preview-haojing`
+
+**说明**：运营后台「查询」一次完成：调用 §2 拉取三方房间，并与本系统地址树对比，供弹窗三 Tab 展示；**不写入**地址树。
+
+**路径参数**
+
+| 参数 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| communityId | string | 是 | 本系统小区 ID（列表当前行） |
+
+**Query 参数**
+
+| 参数 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| vehicleSn | string | 是 | 无人车 SN |
+
+**成功响应**
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| items | array | **全部**：三方返回全部房间；结构与 §2 `items[]` 一致 |
+| newItems | array | **新增**：本系统无、三方有；可勾选同步 |
+| missingItems | array | **缺失**：本系统有、三方无；只读展示；字段见下表 |
+| matchedCount | number | 两侧均存在的条数 |
+
+**`missingItems[]` 字段（本系统地址树）**
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| buildingId | string | 楼栋 ID |
+| buildingName | string | 楼栋名称 |
+| unitId | string | 单元 ID |
+| unitName | string | 单元名称 |
+| floorId | string | 楼层 ID；无独立楼层节点时取 `room.floor` |
+| floorName | string | 楼层名称；无 `floorName` 时取 `room.floor` |
+| roomId | string | 房间 ID |
+| roomName | string | 房间名称 |
+
+**判重键**：`buildingNo + unitNo + floor + roomNo`（trim 后拼接）
+
+---
+
+## 4. 运营后台 · 同步豪鲸房间
 
 ### `POST /admin/communities/{communityId}/rooms/sync-haojing`
 
@@ -80,11 +124,11 @@
 |----|------|
 | 地址树 | 按楼栋/单元/房间逐级新增；已存在跳过 |
 | 小区映射 | 更新 `haojingCommunityId` |
-| 操作日志 | 「确认同步房间」 |
+| 操作日志 | 「同步选中房间」或「全部同步房间」 |
 
 ---
 
-## 4. 越凡 · 按 principalId 查询房间
+## 5. 越凡 · 按 principalId 查询房间
 
 ### `GET /integrations/yuefan/rooms?principalId={id}`
 
@@ -101,6 +145,8 @@
 | 字段 | 类型 | 说明 |
 |------|------|------|
 | principalId | string | 配送主体 ID |
+| buildingId | string | 场地/楼栋 ID |
+| buildingName | string | 场地/楼栋名称 |
 | landmarkId | string | 点位 ID，对应本系统房间 ID |
 | landmarkName | string | 点位名称，对应本系统房间名称 |
 | pose | number[] / object | 点位坐标（x, y, 弧度） |
@@ -123,7 +169,38 @@
 
 ---
 
-## 5. 运营后台 · 同步越凡房间
+## 6. 运营后台 · 越凡房间同步预览
+
+### `GET /admin/communities/{communityId}/rooms/preview-yuefan`
+
+**说明**：运营后台「查询」一次完成：调用 §5 拉取三方点位，并与本系统地址树对比，供弹窗三 Tab 展示；**不写入**地址树。
+
+**路径参数**
+
+| 参数 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| communityId | string | 是 | 本系统小区 ID |
+
+**Query 参数**
+
+| 参数 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| principalId | string | 是 | 配送主体 ID |
+
+**成功响应**
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| items | array | **全部**：三方返回全部点位；结构与 §5 `items[]` 一致 |
+| newItems | array | **新增**：本系统无、三方有；可勾选同步 |
+| missingItems | array | **缺失**：本系统有、三方无；结构与 §3 `missingItems[]` 一致 |
+| matchedCount | number | 两侧均存在的条数 |
+
+**判重键**：`landmarkId`（trim）
+
+---
+
+## 7. 运营后台 · 同步越凡房间
 
 ### `POST /admin/communities/{communityId}/rooms/sync-yuefan`
 
@@ -156,12 +233,13 @@
 |----|------|
 | 地址树 | 按楼栋/单元/房间逐级新增；已存在跳过 |
 | 房间扩展 | 写入 `yuefanLandmarkId`、`yuefanLandmarkName`、`yuefanPose`、`yuefanLandmarkType`、`yuefanMapId`、`yuefanMapName`、`yuefanUnitId`、`yuefanUnitName` |
+| 楼栋扩展 | 写入 `yuefanBuildingId`、`yuefanBuildingName` |
 | 小区映射 | 更新 `yuefanPrincipalId` |
-| 操作日志 | 「确认同步越凡房间」 |
+| 操作日志 | 「同步选中越凡房间」或「全部同步越凡房间」 |
 
 ---
 
-## 6. 运营后台 · 发起退款
+## 8. 运营后台 · 发起退款
 
 ### `POST /admin/c-orders/{orderNo}/refund`
 
@@ -200,7 +278,7 @@
 
 ---
 
-## 7. 运营后台 · 强制取消订单
+## 9. 运营后台 · 强制取消订单
 
 ### `POST /admin/c-orders/{orderNo}/cancel`
 
@@ -244,7 +322,7 @@
 
 ---
 
-## 8. 详情读接口增量
+## 10. 详情读接口增量
 
 `GET /admin/c-orders/{orderNo}`、`GET /rental-orders/{orderNo}`、外卖详情等须在已支付时返回：
 
@@ -257,7 +335,7 @@
 
 ---
 
-## 9. 错误码
+## 11. 错误码
 
 | 错误码 | HTTP | 说明 |
 |--------|------|------|
@@ -277,6 +355,8 @@
 
 | 版本 | 日期 | 作者 | 变更内容 |
 |------|------|------|----------|
+| v1.4 | 2026-08-20 | 产品团队 | diff 接口合并为 preview-haojing / preview-yuefan；一次返回 items/newItems/missingItems |
+| v1.3 | 2026-08-20 | 产品团队 | 新增 diff-haojing / diff-yuefan；越凡 items 增 buildingId/Name；同步日志文案区分全部/选中 |
 | v1.2 | 2026-08-19 | 产品团队 | cancel 升级为强制取消四步事务；新增 yuefan rooms/sync-yuefan；**强制取消不自动退款** |
 | v1.1 | 2026-08-13 | 产品团队 | 豪鲸 rooms 查询、sync-haojing 同步 API |
 | v1.0 | 2026-08-12 | 产品团队 | 初稿：admin refund/cancel API |
