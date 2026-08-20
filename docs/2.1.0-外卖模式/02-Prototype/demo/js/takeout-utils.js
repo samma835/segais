@@ -615,16 +615,13 @@ function promptRiderReopenConfirm(onConfirm) {
   });
 }
 
-function promptRiderCancelTaskConfirm(onConfirm) {
-  showPhoneCenterDialog({
-    title: '确认取消任务',
-    contentHtml:
-      '<p class="door-confirm-tip">确定取消本次配送任务？</p>' +
-      '<p class="door-confirm-tip" style="margin-top:8px">取消后订单将关闭，车辆可继续接单。</p>',
-    confirmText: '确认取消',
-    cancelText: '暂不取消',
-    onConfirm: onConfirm,
-  });
+function bindRiderDepartSuccessPage(order) {
+  var copyBtn = document.getElementById('btn-copy-depart-order');
+  if (copyBtn && order && order.orderNo) {
+    copyBtn.onclick = function () {
+      if (typeof copyTakeoutText === 'function') copyTakeoutText(order.orderNo, '订单号已复制');
+    };
+  }
 }
 
 function buildRiderDeliveryAddressCardHtml(order, options) {
@@ -653,7 +650,7 @@ function buildRiderDepartSuccessHtml(order) {
     '<h2>发车成功</h2>' +
     '<p>订单已进入配送中</p>' +
     buildRiderDeliveryAddressCardHtml(order, {
-      tip: '请再次核对送达地址是否正确，如有误请尽快取消任务或联系客服',
+      tip: '请再次核对送达地址是否正确，如有误请联系客服',
     }) +
     '<div class="door-depart-order-row">' +
     '<span class="door-depart-order-label">订单号</span>' +
@@ -663,26 +660,9 @@ function buildRiderDepartSuccessHtml(order) {
     (typeof antIcon === 'function' ? antIcon('copy-outlined', 14) : '复制') +
     '</button></span></div>' +
     '<div class="door-depart-hint">' +
-    '<p class="rider-helper-line">货物装错了？点击<a href="#" class="door-text-link" id="link-cancel-task">取消任务</a>。</p>' +
-    '<p class="rider-helper-line">车辆未启动？请联系客服 <a href="tel:' + csPhone + '" class="door-text-link">' + csPhone + '</a> 处理。</p>' +
+    '<p class="rider-helper-line">车辆未启动或配送异常？请联系客服 <a href="tel:' + csPhone + '" class="door-text-link">' + csPhone + '</a> 处理。</p>' +
     '</div>' +
     '<a href="home.html" class="btn btn-mint" style="margin-top:16px;display:inline-block">返回首页</a></div>';
-}
-
-function bindRiderDepartSuccessPage(order, onCancelTask) {
-  var copyBtn = document.getElementById('btn-copy-depart-order');
-  if (copyBtn && order && order.orderNo) {
-    copyBtn.onclick = function () {
-      if (typeof copyTakeoutText === 'function') copyTakeoutText(order.orderNo, '订单号已复制');
-    };
-  }
-  var cancelLink = document.getElementById('link-cancel-task');
-  if (cancelLink) {
-    cancelLink.onclick = function (e) {
-      e.preventDefault();
-      promptRiderCancelTaskConfirm(onCancelTask);
-    };
-  }
 }
 
 function promptRiderCancelConfirm(onConfirm) {

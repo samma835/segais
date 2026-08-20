@@ -39,6 +39,8 @@ var VERSION_NAV_GROUPS = [
       { id: 'takeout-detail-delivering', label: '外卖详情·配送中', href: 'demo/takeout-detail.html?status=DELIVERING', icon: 'car-outlined' },
       { id: 'takeout-detail-pickup', label: '外卖详情·待取货', href: 'demo/takeout-detail.html?status=PENDING_PICKUP', icon: 'bell-outlined' },
       { id: 'vehicle-load', label: '扫码·装货', href: 'demo/vehicle-load.html?sn=YF001', icon: 'scan-outlined' },
+      { id: 'vehicle-load-loading-rider', label: '扫码·装货中（骑手）', href: 'demo/vehicle-load.html?sn=YF001&demoStatus=PENDING_LOAD&demoLoadOpen=1', icon: 'loading-outlined' },
+      { id: 'vehicle-load-loading-guest', label: '扫码·装货中（访客）', href: 'demo/vehicle-load.html?sn=YF001&demoStatus=PENDING_LOAD&demoLoadOpen=1&demoRole=guest', icon: 'user-outlined' },
       { id: 'vehicle-load-delivering', label: '扫码·配送中', href: 'demo/vehicle-load.html?sn=YF001&demoStatus=DELIVERING', icon: 'car-outlined' },
       { id: 'vehicle-pickup', label: '扫码·取货', href: 'demo/vehicle-pickup.html?sn=YF001', icon: 'scan-outlined' },
     ],

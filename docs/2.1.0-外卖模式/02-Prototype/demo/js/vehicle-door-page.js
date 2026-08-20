@@ -15,11 +15,25 @@ function initVehicleDoorPage(scene) {
     }
   }
   if (demoStatus === 'DELIVERING' || demoStatus === 'delivering') {
-    Store.ensureScanDemoOrder(sn, 'DELIVERING');
+    Store.ensureScanDemoOrder(sn, 'DELIVERING', { force: true });
+  } else if (demoStatus === 'PENDING_LOAD' && params.get('demoLoadOpen') === '1') {
+    var demoOrder = Store.ensureScanDemoOrder(sn, 'PENDING_LOAD', { loadDoorOpen: true, force: true });
+    if (params.get('demoRole') === 'guest') {
+      renderLoadingBusyUI(demoOrder, sn);
+      return;
+    }
+    if (typeof Store.restoreRiderLoadSession === 'function') {
+      Store.restoreRiderLoadSession(sn, demoOrder);
+    }
+    renderYuefanLoadUI(sn, demoOrder, { resumeLoad: true });
+    return;
   } else if (scene === 'pickup') {
     Store.ensureScanDemoOrder(sn, 'PENDING_PICKUP');
   }
   var resolved = Store.resolveVehicleScan(sn, params.get('as') === 'owner' ? 'owner' : 'guest', scene);
+  if (params.get('demoRole') === 'guest' && resolved.type === 'yuefan_load' && resolved.resumeLoad) {
+    resolved = { type: 'loading_busy', sn: sn, order: resolved.order };
+  }
   if (resolved.type === 'detail') {
     location.href = 'takeout-detail.html?orderNo=' + encodeURIComponent(resolved.order.orderNo);
     return;
@@ -28,12 +42,16 @@ function initVehicleDoorPage(scene) {
     renderDeliveringUI(resolved.order, sn);
     return;
   }
+  if (resolved.type === 'loading_busy') {
+    renderLoadingBusyUI(resolved.order, sn);
+    return;
+  }
   if (resolved.type === 'pickup') {
     renderPickupUI(resolved.order, sn);
     return;
   }
   if (resolved.type === 'yuefan_load' && scene === 'load') {
-    renderYuefanLoadUI(sn, resolved.order);
+    renderYuefanLoadUI(sn, resolved.order, { resumeLoad: resolved.resumeLoad });
     return;
   }
   if (scene === 'load') {
@@ -57,7 +75,22 @@ function renderDeliveringUI(order, sn) {
     '</div></div>';
 }
 
-function renderYuefanLoadUI(sn, existingOrder) {
+function renderLoadingBusyUI(order, sn) {
+  document.getElementById('door-root').innerHTML =
+    '<div class="nav-bar fresh door-delivering-nav"><span class="nav-title">装货中</span></div>' +
+    '<div class="door-page-hero door-delivering-hero">' +
+    '<h2>无人车装货中</h2>' +
+    '<p>当前车辆正在为订单 ' + (order && order.orderNo ? order.orderNo : '—') + ' 装货</p>' +
+    '</div>' +
+    '<div class="door-delivering-intro-wrap">' +
+    (typeof buildDeliveringIntroHtml === 'function' ? buildDeliveringIntroHtml() : '') +
+    '<div class="door-delivering-actions">' +
+    '<a href="takeout-home.html" class="btn btn-mint btn-block">用机器人取外卖</a>' +
+    '</div></div>';
+}
+
+function renderYuefanLoadUI(sn, existingOrder, options) {
+  options = options || {};
   var communityId = getCommunityIdForVehicleSn(sn);
   var csPhone = typeof getCustomerServicePhone === 'function' ? getCustomerServicePhone() : '400-888-6688';
 
@@ -113,6 +146,13 @@ function renderYuefanLoadUI(sn, existingOrder) {
   };
 
   var existingSession = typeof getRiderLoadSession === 'function' ? getRiderLoadSession() : null;
+  if (options.resumeLoad && existingOrder) {
+    if (typeof Store.restoreRiderLoadSession === 'function') {
+      Store.restoreRiderLoadSession(sn, existingOrder);
+    }
+    showRiderDoorOpenedUI(sn, existingOrder);
+    return;
+  }
   if (existingSession && existingSession.sn === sn) {
     pendingOrder = existingSession.orderNo ? Store.getOrder(existingSession.orderNo) : pendingOrder;
     showRiderDoorOpenedUI(sn, pendingOrder);
@@ -227,15 +267,7 @@ function finishRiderClose(sn, auto, order, onDone) {
       ? buildRiderDepartSuccessHtml(res.order)
       : '<div class="door-page-hero"><h2>发车成功</h2></div>';
   if (typeof bindRiderDepartSuccessPage === 'function') {
-    bindRiderDepartSuccessPage(res.order, function () {
-      var cancelRes = Store.cancelTakeoutRiderException(res.order.orderNo);
-      if (!cancelRes.ok) {
-        alert(cancelRes.message || '当前状态不可取消，请联系客服');
-        return;
-      }
-      document.getElementById('door-root').innerHTML =
-        '<div class="door-page-hero"><h2>任务已取消</h2><p>已通知平台处理</p></div>';
-    });
+    bindRiderDepartSuccessPage(res.order);
   }
 }
 

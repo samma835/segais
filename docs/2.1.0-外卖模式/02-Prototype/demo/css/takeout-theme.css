@@ -322,6 +322,12 @@
 .takeout-early-pickup-link:active { color: #666; }
 .door-delivering-nav .nav-title { font-size: 16px; }
 .door-delivering-hero { padding-bottom: 8px; }
+.door-loading-busy-tip {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--sub);
+  line-height: 1.5;
+}
 .door-delivering-intro-wrap {
   padding: 0 16px 24px;
 }
