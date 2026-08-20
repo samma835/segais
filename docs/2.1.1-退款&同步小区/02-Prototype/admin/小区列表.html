@@ -19,8 +19,8 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue"
 .filter-row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:12px}
 .toolbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px}
 .community-photo{width:40px;height:40px;border-radius:4px;object-fit:cover;background:#f5f5f5}
-.haojing-sn-row{display:flex;gap:12px;align-items:center;margin-bottom:16px}
-.haojing-meta{font-size:13px;color:#595959;margin-bottom:8px}
+.sync-query-row{display:flex;gap:12px;align-items:center;margin-bottom:16px}
+.sync-meta{font-size:13px;color:#595959;margin-bottom:8px}
 </style>
 </head>
 <body>
@@ -29,7 +29,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue"
     <div class="pg-hdr">
       <div>
         <div class="pg-title">小区列表</div>
-        <div class="pg-sub">本版增量：设置 · 同步房间（豪鲸）· 仅新增地址树</div>
+        <div class="pg-sub">本版增量：设置 · 同步房间（豪鲸 / 越凡）· 仅新增地址树</div>
       </div>
       <div>
         <el-button size="small" @click="refresh"><iconify-icon icon="ant-design:reload-outlined"></iconify-icon> 刷新</el-button>
@@ -38,9 +38,10 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue"
     </div>
 
     <div class="tip-bar">
-      <strong>说明：</strong>「文广大厦」（编码 <code>246</code>）行点击「设置 → 同步房间（豪鲸）」。
-      输入 SN <code>YF001</code> 或 <code>id043</code> 查询，默认全选 9 条样例房间。
-      地址树写入 <code>localStorage.demo_address_tree_v1</code>；映射字段 <code>haojingCommunityId</code>。
+      <strong>说明：</strong>「文广大厦」（编码 <code>246</code>）行点击「设置」可同步房间。
+      豪鲸：输入 SN <code>YF001</code> 或 <code>id043</code> 查询 9 条样例。
+      越凡：输入 principalId <code>1151403363594432</code> 查询 9 条样例。
+      地址树写入 <code>localStorage.demo_address_tree_v1</code>。
     </div>
 
     <div class="card" v-show="filterVisible">
@@ -80,6 +81,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue"
               <el-dropdown-menu slot="dropdown">
                 <el-dropdown-item command="stay" disabled>停靠点停留时长</el-dropdown-item>
                 <el-dropdown-item command="haojing" divided>同步房间（豪鲸）</el-dropdown-item>
+                <el-dropdown-item command="yuefan">同步房间（越凡）</el-dropdown-item>
               </el-dropdown-menu>
             </el-dropdown>
           </template>
@@ -106,6 +108,12 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue"
             <span v-else style="color:#bfbfbf">--</span>
           </template>
         </el-table-column>
+        <el-table-column label="越凡映射" width="120" align="center">
+          <template slot-scope="scope">
+            <span v-if="scope.row.yuefanPrincipalId">{{ scope.row.yuefanPrincipalId }}</span>
+            <span v-else style="color:#bfbfbf">--</span>
+          </template>
+        </el-table-column>
       </el-table>
 
       <div style="margin-top:16px;display:flex;justify-content:flex-end;align-items:center;gap:12px">
@@ -127,11 +135,11 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue"
       width="920px"
       @close="resetHaojingDialog">
       <div v-if="haojingTarget">
-        <div class="haojing-meta">
+        <div class="sync-meta">
           当前小区：<strong>{{ haojingTarget.name }}</strong>（编码 {{ haojingTarget.code }}）
           <span v-if="haojingTarget.haojingCommunityId"> · 已映射豪鲸小区ID：{{ haojingTarget.haojingCommunityId }}</span>
         </div>
-        <div class="haojing-sn-row">
+        <div class="sync-query-row">
           <span style="font-size:13px;color:#595959;white-space:nowrap">无人车 SN</span>
           <el-input v-model="haojingSn" placeholder="请输入无人车 SN，如 YF001" size="small" clearable style="width:240px" @keyup.enter.native="queryHaojing"></el-input>
           <el-button type="primary" size="small" :disabled="!haojingSnTrimmed" @click="queryHaojing">查询</el-button>
@@ -157,7 +165,51 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue"
       </div>
       <span slot="footer">
         <el-button size="small" @click="haojingVisible=false">取消</el-button>
-        <el-button type="primary" size="small" :disabled="!canConfirmSync" @click="confirmHaojingSync">确认同步</el-button>
+        <el-button type="primary" size="small" :disabled="!canConfirmHaojingSync" @click="confirmHaojingSync">确认同步</el-button>
+      </span>
+    </el-dialog>
+
+    <el-dialog
+      title="同步房间（越凡）"
+      :visible.sync="yuefanVisible"
+      width="1280px"
+      @close="resetYuefanDialog">
+      <div v-if="yuefanTarget">
+        <div class="sync-meta">
+          当前小区：<strong>{{ yuefanTarget.name }}</strong>（编码 {{ yuefanTarget.code }}）
+          <span v-if="yuefanTarget.yuefanPrincipalId"> · 已映射 principalId：{{ yuefanTarget.yuefanPrincipalId }}</span>
+        </div>
+        <div class="sync-query-row">
+          <span style="font-size:13px;color:#595959;white-space:nowrap">配送主体 ID</span>
+          <el-input v-model="yuefanPrincipalId" placeholder="请输入 principalId，如 1151403363594432" size="small" clearable style="width:280px" @keyup.enter.native="queryYuefan"></el-input>
+          <el-button type="primary" size="small" :disabled="!yuefanPrincipalIdTrimmed" @click="queryYuefan">查询</el-button>
+        </div>
+
+        <el-table
+          v-if="yuefanQueried"
+          ref="yuefanTable"
+          :data="yuefanItems"
+          border
+          size="small"
+          max-height="420"
+          style="width:100%"
+          @selection-change="function(rows){ yuefanSelected = rows; }">
+          <el-table-column type="selection" width="45" fixed="left"></el-table-column>
+          <el-table-column prop="landmarkId" label="点位ID（房间ID）" min-width="130" show-overflow-tooltip></el-table-column>
+          <el-table-column prop="landmarkName" label="点位名称（房间名称）" min-width="150" show-overflow-tooltip></el-table-column>
+          <el-table-column prop="poseText" label="点位坐标（x,y,弧度）" min-width="150" show-overflow-tooltip></el-table-column>
+          <el-table-column prop="type" label="点位类型" width="88"></el-table-column>
+          <el-table-column prop="mapId" label="地图ID" min-width="110" show-overflow-tooltip></el-table-column>
+          <el-table-column prop="mapName" label="地图名称" min-width="120" show-overflow-tooltip></el-table-column>
+          <el-table-column prop="floor" label="楼层" width="64" align="center"></el-table-column>
+          <el-table-column prop="unitId" label="单元ID" min-width="100" show-overflow-tooltip></el-table-column>
+          <el-table-column prop="unitName" label="单元名称" min-width="110" show-overflow-tooltip></el-table-column>
+        </el-table>
+        <div v-else-if="yuefanEmptyHint" style="padding:24px;text-align:center;color:#8c8c8c;font-size:13px">{{ yuefanEmptyHint }}</div>
+      </div>
+      <span slot="footer">
+        <el-button size="small" @click="yuefanVisible=false">取消</el-button>
+        <el-button type="primary" size="small" :disabled="!canConfirmYuefanSync" @click="confirmYuefanSync">确认同步</el-button>
       </span>
     </el-dialog>
   </div>
@@ -165,9 +217,10 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue"
 
 <script src="https://unpkg.com/vue@2.7.14/dist/vue.min.js"></script>
 <script src="https://unpkg.com/element-ui@2.15.13/lib/index.js"></script>
-<script src="../../../2.1.0-外卖模式/02-Prototype/demo/js/mock-data.js?v=20260813"></script>
-<script src="js/admin-community-list.js?v=20260813"></script>
-<script src="js/admin-community-haojing-sync.js?v=20260813"></script>
+<script src="../../../C端外卖场景-20260806/02-Prototype/demo/js/mock-data.js?v=20260819"></script>
+<script src="js/admin-community-list.js?v=20260819"></script>
+<script src="js/admin-community-haojing-sync.js?v=20260819"></script>
+<script src="js/admin-community-yuefan-sync.js?v=20260819"></script>
 <script>
 new Vue({
   el: '#app',
@@ -185,6 +238,13 @@ new Vue({
       haojingSelected: [],
       haojingQueried: false,
       haojingEmptyHint: '',
+      yuefanVisible: false,
+      yuefanTarget: null,
+      yuefanPrincipalId: '',
+      yuefanItems: [],
+      yuefanSelected: [],
+      yuefanQueried: false,
+      yuefanEmptyHint: '',
     };
   },
   computed: {
@@ -198,8 +258,14 @@ new Vue({
     haojingSnTrimmed: function () {
       return (this.haojingSn || '').trim();
     },
-    canConfirmSync: function () {
+    yuefanPrincipalIdTrimmed: function () {
+      return (this.yuefanPrincipalId || '').trim();
+    },
+    canConfirmHaojingSync: function () {
       return this.haojingQueried && this.haojingSelected && this.haojingSelected.length > 0;
+    },
+    canConfirmYuefanSync: function () {
+      return this.yuefanQueried && this.yuefanSelected && this.yuefanSelected.length > 0;
     },
   },
   methods: {
@@ -215,6 +281,7 @@ new Vue({
     },
     onSettingCommand: function (cmd, row) {
       if (cmd === 'haojing') this.openHaojingDialog(row);
+      if (cmd === 'yuefan') this.openYuefanDialog(row);
     },
     openHaojingDialog: function (row) {
       this.haojingTarget = row;
@@ -256,7 +323,7 @@ new Vue({
     },
     confirmHaojingSync: function () {
       var self = this;
-      if (!this.canConfirmSync) return;
+      if (!this.canConfirmHaojingSync) return;
       this.$confirm('确认将勾选的 ' + this.haojingSelected.length + ' 条房间同步到「' + this.haojingTarget.name + '」？已存在条目将跳过。', '确认同步', { type: 'warning' })
         .then(function () {
           var res = syncHaojingRooms(self.haojingTarget.id, self.haojingSnTrimmed, self.haojingSelected);
@@ -266,6 +333,60 @@ new Vue({
           }
           self.$message.success(res.message + '；豪鲸小区ID=' + res.haojingCommunityId);
           self.haojingVisible = false;
+          self.refresh();
+        })
+        .catch(function () {});
+    },
+    openYuefanDialog: function (row) {
+      this.yuefanTarget = row;
+      this.yuefanPrincipalId = row.yuefanPrincipalId || '';
+      this.yuefanItems = [];
+      this.yuefanSelected = [];
+      this.yuefanQueried = false;
+      this.yuefanEmptyHint = '';
+      this.yuefanVisible = true;
+    },
+    resetYuefanDialog: function () {
+      this.yuefanTarget = null;
+      this.yuefanPrincipalId = '';
+      this.yuefanItems = [];
+      this.yuefanSelected = [];
+      this.yuefanQueried = false;
+      this.yuefanEmptyHint = '';
+    },
+    queryYuefan: function () {
+      var self = this;
+      var res = queryYuefanRooms(this.yuefanPrincipalId);
+      if (!res.ok) {
+        this.$message.warning(res.message);
+        return;
+      }
+      this.yuefanItems = res.items || [];
+      this.yuefanQueried = true;
+      if (!this.yuefanItems.length) {
+        this.yuefanEmptyHint = '未查询到房间，请更换 principalId 后重试';
+        this.yuefanSelected = [];
+        return;
+      }
+      this.yuefanEmptyHint = '';
+      this.$nextTick(function () {
+        var table = self.$refs.yuefanTable;
+        if (table) table.toggleAllSelection();
+      });
+      this.$message.success('查询成功，共 ' + this.yuefanItems.length + ' 条');
+    },
+    confirmYuefanSync: function () {
+      var self = this;
+      if (!this.canConfirmYuefanSync) return;
+      this.$confirm('确认将勾选的 ' + this.yuefanSelected.length + ' 条房间同步到「' + this.yuefanTarget.name + '」？已存在条目将跳过。', '确认同步', { type: 'warning' })
+        .then(function () {
+          var res = syncYuefanRooms(self.yuefanTarget.id, self.yuefanPrincipalIdTrimmed, self.yuefanSelected);
+          if (!res.ok) {
+            self.$message.error(res.message);
+            return;
+          }
+          self.$message.success(res.message + '；principalId=' + res.yuefanPrincipalId);
+          self.yuefanVisible = false;
           self.refresh();
         })
         .catch(function () {});
