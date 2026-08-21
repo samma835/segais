@@ -1572,11 +1572,22 @@ function showCommentPopover(comment, target) {
   header.className = "comment-popover-header";
   const author = document.createElement("strong");
   author.textContent = comment.author;
+  const actions = document.createElement("div");
+  actions.className = "comment-popover-actions";
+  if (comment.canEdit) {
+    const deleteButton = document.createElement("button");
+    deleteButton.type = "button";
+    deleteButton.className = "comment-popover-delete";
+    deleteButton.textContent = "删除";
+    deleteButton.addEventListener("click", () => deleteComment(comment));
+    actions.append(deleteButton);
+  }
   const closeButton = document.createElement("button");
   closeButton.type = "button";
   closeButton.textContent = "关闭";
   closeButton.addEventListener("click", closeCommentPopover);
-  header.append(author, closeButton);
+  actions.append(closeButton);
+  header.append(author, actions);
 
   const content = document.createElement("div");
   content.className = "comment-popover-content";

@@ -971,6 +971,17 @@ button {
   font-size: 12px;
 }
 
+.comment-popover-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 0 auto;
+}
+
+.comment-popover-header .comment-popover-delete {
+  color: #cf222e;
+}
+
 .comment-popover-content {
   max-height: 180px;
   overflow: auto;
