@@ -20,6 +20,8 @@ let imageViewer = null;
 let currentUser = null;
 let currentComments = [];
 let commentUI = null;
+let commentAnchors = new Map();
+let activeCommentId = null;
 
 mermaid.initialize({
   startOnLoad: false,
@@ -1068,7 +1070,7 @@ async function loadCommentsForActiveItem() {
     console.error("Comments load failed:", error);
     currentComments = [];
   }
-  renderCommentsPanel();
+  refreshCommentDisplay();
 }
 
 function clearCommentsPanel() {
@@ -1076,8 +1078,24 @@ function clearCommentsPanel() {
   if (panel) {
     panel.remove();
   }
+  document.querySelector(".comment-navigator")?.remove();
+  closeCommentPopover();
+  clearCommentHighlights();
+  commentAnchors = new Map();
+  activeCommentId = null;
   currentComments = [];
   hideCommentUI();
+}
+
+function refreshCommentDisplay({ focusCommentId = null } = {}) {
+  applyCommentHighlights();
+  renderCommentNavigator();
+  renderCommentsPanel();
+  if (focusCommentId) {
+    window.requestAnimationFrame(() => {
+      focusComment(focusCommentId);
+    });
+  }
 }
 
 function renderCommentsPanel() {
@@ -1113,15 +1131,24 @@ function renderCommentsPanel() {
   const list = document.createElement("div");
   list.className = "comments-list";
   currentComments.forEach((comment) => {
-    list.append(renderCommentItem(comment));
+    list.append(renderCommentItem(comment, isCommentLocated(comment.id)));
   });
   panel.append(list);
 }
 
-function renderCommentItem(comment) {
+function renderCommentItem(comment, located) {
   const item = document.createElement("article");
-  item.className = "comment-item";
+  item.className = `comment-item${located ? "" : " is-unlocated"}`;
   item.dataset.commentId = String(comment.id);
+  if (located) {
+    item.title = "点击定位到正文评论位置";
+    item.addEventListener("click", (event) => {
+      if (event.target.closest("button, textarea")) {
+        return;
+      }
+      focusComment(comment.id);
+    });
+  }
 
   const quote = document.createElement("blockquote");
   quote.className = "comment-quote";
@@ -1147,6 +1174,12 @@ function renderCommentItem(comment) {
     edited.textContent = "（已编辑）";
     meta.append(" ", edited);
   }
+  if (!located) {
+    const unlocated = document.createElement("span");
+    unlocated.className = "comment-unlocated";
+    unlocated.textContent = "未定位";
+    meta.append(" · ", unlocated);
+  }
 
   item.append(quote, content, meta);
 
@@ -1166,6 +1199,412 @@ function renderCommentItem(comment) {
   }
 
   return item;
+}
+
+function getCommentArticle() {
+  return previewElement.querySelector("article.markdown-body:not(.changelog-body)");
+}
+
+function clearCommentHighlights(root = getCommentArticle()) {
+  if (!root) {
+    return;
+  }
+
+  root.querySelectorAll(".comment-highlight").forEach((highlight) => {
+    highlight.replaceWith(document.createTextNode(highlight.textContent || ""));
+  });
+  root.normalize();
+}
+
+function applyCommentHighlights() {
+  const article = getCommentArticle();
+  commentAnchors = new Map();
+  activeCommentId = null;
+  closeCommentPopover();
+
+  if (!article || currentComments.length === 0) {
+    clearCommentHighlights(article);
+    return;
+  }
+
+  clearCommentHighlights(article);
+  currentComments.forEach((comment) => {
+    const index = buildCommentTextIndex(article);
+    const match = findCommentMatch(comment, index);
+    if (!match) {
+      return;
+    }
+
+    const elements = highlightCommentRange(index, match.start, match.end, comment);
+    if (elements.length > 0) {
+      commentAnchors.set(Number(comment.id), { comment, elements });
+    }
+  });
+}
+
+function isCommentLocated(commentId) {
+  return commentAnchors.has(Number(commentId));
+}
+
+function isCommentTextNodeAllowed(node) {
+  const parent = node.parentElement;
+  if (!parent || !node.nodeValue) {
+    return false;
+  }
+
+  return !parent.closest(".markdown-toolbar, button, textarea, script, style, svg");
+}
+
+function buildCommentTextIndex(root) {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    acceptNode(node) {
+      return isCommentTextNodeAllowed(node) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+    },
+  });
+  const pieces = [];
+  let rawText = "";
+  let node = walker.nextNode();
+
+  while (node) {
+    const start = rawText.length;
+    rawText += node.nodeValue;
+    pieces.push({
+      node,
+      start,
+      end: rawText.length,
+    });
+    node = walker.nextNode();
+  }
+
+  return {
+    rawText,
+    pieces,
+    ...normalizeTextWithMap(rawText),
+  };
+}
+
+function normalizeTextWithMap(text) {
+  let normalized = "";
+  const map = [];
+  let lastWasSpace = true;
+
+  for (let index = 0; index < text.length; index += 1) {
+    const char = text[index];
+    if (/\s/.test(char)) {
+      if (!lastWasSpace && normalized) {
+        normalized += " ";
+        map.push(index);
+        lastWasSpace = true;
+      }
+      continue;
+    }
+
+    normalized += char;
+    map.push(index);
+    lastWasSpace = false;
+  }
+
+  if (normalized.endsWith(" ")) {
+    normalized = normalized.slice(0, -1);
+    map.pop();
+  }
+
+  return { normalized, map };
+}
+
+function normalizeForCommentMatch(text) {
+  return normalizeTextWithMap(String(text || "")).normalized;
+}
+
+function findAllOccurrences(text, searchText) {
+  const positions = [];
+  let index = text.indexOf(searchText);
+  while (index !== -1) {
+    positions.push(index);
+    index = text.indexOf(searchText, index + Math.max(searchText.length, 1));
+  }
+  return positions;
+}
+
+function findCommentMatch(comment, index) {
+  const selectedText = normalizeForCommentMatch(comment.selectedText);
+  if (!selectedText || !index.normalized) {
+    return null;
+  }
+
+  const candidates = findAllOccurrences(index.normalized, selectedText);
+  if (candidates.length === 0) {
+    return null;
+  }
+
+  const anchorPrefix = normalizeForCommentMatch(comment.anchorPrefix);
+  const anchorSuffix = normalizeForCommentMatch(comment.anchorSuffix);
+  const contextCandidates = anchorPrefix || anchorSuffix
+    ? candidates.filter((position) => isCommentContextMatch(index.normalized, selectedText, position, {
+        anchorPrefix,
+        anchorSuffix,
+      }))
+    : candidates;
+  if (contextCandidates.length === 0) {
+    return null;
+  }
+
+  const textIndex = Number.isInteger(comment.textIndex) ? comment.textIndex : -1;
+  const bestPosition = contextCandidates
+    .map((position) => ({
+      position,
+      score: scoreCommentMatch(index.normalized, selectedText, position, {
+        anchorPrefix,
+        anchorSuffix,
+        textIndex,
+      }),
+    }))
+    .sort((left, right) => left.score - right.score)[0].position;
+  const normalizedEnd = bestPosition + selectedText.length;
+  const start = index.map[bestPosition];
+  const end = index.map[normalizedEnd - 1] + 1;
+
+  if (!Number.isInteger(start) || !Number.isInteger(end) || end <= start) {
+    return null;
+  }
+
+  return { start, end };
+}
+
+function isCommentContextMatch(normalizedText, selectedText, position, anchor) {
+  const before = normalizedText.slice(0, position);
+  const after = normalizedText.slice(position + selectedText.length);
+
+  if (anchor.anchorPrefix && !before.endsWith(anchor.anchorPrefix)) {
+    return false;
+  }
+  if (anchor.anchorSuffix && !after.startsWith(anchor.anchorSuffix)) {
+    return false;
+  }
+  return true;
+}
+
+function scoreCommentMatch(normalizedText, selectedText, position, anchor) {
+  let score = 0;
+  const before = normalizedText.slice(0, position);
+  const after = normalizedText.slice(position + selectedText.length);
+
+  if (anchor.anchorPrefix) {
+    score += before.endsWith(anchor.anchorPrefix) ? 0 : 1000;
+  }
+  if (anchor.anchorSuffix) {
+    score += after.startsWith(anchor.anchorSuffix) ? 0 : 1000;
+  }
+  if (anchor.textIndex >= 0) {
+    score += Math.abs(position - anchor.textIndex);
+  }
+
+  return score;
+}
+
+function highlightCommentRange(index, start, end, comment) {
+  const elements = [];
+  const pieces = index.pieces
+    .filter((piece) => piece.end > start && piece.start < end)
+    .reverse();
+
+  pieces.forEach((piece) => {
+    const localStart = Math.max(0, start - piece.start);
+    const localEnd = Math.min(piece.node.nodeValue.length, end - piece.start);
+    if (localEnd <= localStart) {
+      return;
+    }
+
+    const text = piece.node.nodeValue;
+    const before = text.slice(0, localStart);
+    const selected = text.slice(localStart, localEnd);
+    const after = text.slice(localEnd);
+    const highlight = document.createElement("mark");
+    highlight.className = "comment-highlight";
+    highlight.dataset.commentId = String(comment.id);
+    highlight.tabIndex = 0;
+    highlight.setAttribute("role", "button");
+    highlight.setAttribute("title", "查看评论");
+    highlight.textContent = selected;
+    highlight.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      focusComment(comment.id, { showPopover: true });
+    });
+    highlight.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") {
+        return;
+      }
+      event.preventDefault();
+      focusComment(comment.id, { showPopover: true });
+    });
+
+    if (before) {
+      piece.node.parentNode.insertBefore(document.createTextNode(before), piece.node);
+    }
+    piece.node.parentNode.insertBefore(highlight, piece.node);
+    if (after) {
+      piece.node.parentNode.insertBefore(document.createTextNode(after), piece.node);
+    }
+    piece.node.remove();
+    elements.unshift(highlight);
+  });
+
+  return elements;
+}
+
+function createSelectionAnchor(article, range, selectedText) {
+  const index = buildCommentTextIndex(article);
+  const selected = normalizeForCommentMatch(selectedText);
+  if (!selected) {
+    return null;
+  }
+
+  const beforeRange = document.createRange();
+  beforeRange.setStart(article, 0);
+  beforeRange.setEnd(range.startContainer, range.startOffset);
+  const approximateIndex = normalizeForCommentMatch(beforeRange.toString()).length;
+  beforeRange.detach();
+
+  const candidates = findAllOccurrences(index.normalized, selected);
+  if (candidates.length === 0) {
+    return null;
+  }
+
+  const textIndex = candidates
+    .map((position) => ({ position, distance: Math.abs(position - approximateIndex) }))
+    .sort((left, right) => left.distance - right.distance)[0].position;
+
+  return {
+    anchorPrefix: index.normalized.slice(Math.max(0, textIndex - 120), textIndex),
+    anchorSuffix: index.normalized.slice(textIndex + selected.length, textIndex + selected.length + 120),
+    textIndex,
+  };
+}
+
+function renderCommentNavigator() {
+  document.querySelector(".comment-navigator")?.remove();
+  if (!activeItem || activeItem.format !== "markdown" || currentComments.length === 0) {
+    return;
+  }
+
+  const locatedComments = getLocatedComments();
+  const navigator = document.createElement("div");
+  navigator.className = "comment-navigator";
+
+  const summary = document.createElement("span");
+  summary.className = "comment-navigator-summary";
+  summary.textContent = `评论 ${locatedComments.length}/${currentComments.length}`;
+
+  const nextButton = document.createElement("button");
+  nextButton.type = "button";
+  nextButton.textContent = "下一个评论";
+  nextButton.disabled = locatedComments.length === 0;
+  nextButton.addEventListener("click", () => {
+    focusNextComment();
+  });
+
+  navigator.append(summary, nextButton);
+  previewElement.append(navigator);
+}
+
+function getLocatedComments() {
+  return currentComments.filter((comment) => isCommentLocated(comment.id));
+}
+
+function focusNextComment() {
+  const locatedComments = getLocatedComments();
+  if (locatedComments.length === 0) {
+    showCommentToast("当前没有可定位的评论。", "error");
+    return;
+  }
+
+  const currentIndex = locatedComments.findIndex((comment) => Number(comment.id) === Number(activeCommentId));
+  const nextComment = locatedComments[(currentIndex + 1) % locatedComments.length];
+  focusComment(nextComment.id, { showPopover: true });
+}
+
+function focusComment(commentId, { showPopover = true } = {}) {
+  const anchor = commentAnchors.get(Number(commentId));
+  if (!anchor) {
+    showCommentToast("这条评论暂时无法在正文中定位。", "error");
+    return;
+  }
+
+  activeCommentId = Number(commentId);
+  updateActiveCommentState();
+  anchor.elements[0].scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
+  if (showPopover) {
+    window.setTimeout(() => {
+      if (activeCommentId === Number(commentId)) {
+        showCommentPopover(anchor.comment, anchor.elements[0]);
+      }
+    }, 600);
+  }
+}
+
+function updateActiveCommentState() {
+  document.querySelectorAll(".comment-highlight.is-active").forEach((element) => {
+    element.classList.remove("is-active");
+  });
+  document.querySelectorAll(".comment-item.is-active").forEach((element) => {
+    element.classList.remove("is-active");
+  });
+
+  if (!activeCommentId) {
+    return;
+  }
+
+  document.querySelectorAll(`.comment-highlight[data-comment-id="${CSS.escape(String(activeCommentId))}"]`).forEach((element) => {
+    element.classList.add("is-active");
+  });
+  document.querySelector(`.comment-item[data-comment-id="${CSS.escape(String(activeCommentId))}"]`)?.classList.add("is-active");
+}
+
+function showCommentPopover(comment, target) {
+  closeCommentPopover();
+
+  const popover = document.createElement("aside");
+  popover.className = "comment-popover";
+  popover.dataset.commentId = String(comment.id);
+
+  const header = document.createElement("div");
+  header.className = "comment-popover-header";
+  const author = document.createElement("strong");
+  author.textContent = comment.author;
+  const closeButton = document.createElement("button");
+  closeButton.type = "button";
+  closeButton.textContent = "关闭";
+  closeButton.addEventListener("click", closeCommentPopover);
+  header.append(author, closeButton);
+
+  const content = document.createElement("div");
+  content.className = "comment-popover-content";
+  content.textContent = comment.content;
+
+  const meta = document.createElement("time");
+  meta.className = "comment-popover-meta";
+  meta.dateTime = comment.createdAt;
+  meta.textContent = formatTimestamp(comment.createdAt);
+
+  popover.append(header, content, meta);
+  document.body.append(popover);
+  positionCommentPopover(popover, target);
+}
+
+function positionCommentPopover(popover, target) {
+  const rect = target.getBoundingClientRect();
+  const width = Math.min(320, window.innerWidth - 24);
+  const left = clamp(rect.left, 12, window.innerWidth - width - 12);
+  const top = clamp(rect.bottom + 8, 12, window.innerHeight - 180);
+
+  popover.style.width = `${width}px`;
+  popover.style.left = `${left}px`;
+  popover.style.top = `${top}px`;
+}
+
+function closeCommentPopover() {
+  document.querySelector(".comment-popover")?.remove();
 }
 
 function formatTimestamp(iso) {
@@ -1229,7 +1668,7 @@ function startEditComment(comment, itemElement) {
         throw new Error(data.error || "评论更新失败");
       }
       currentComments = currentComments.map((entry) => (entry.id === comment.id ? data : entry));
-      renderCommentsPanel();
+      refreshCommentDisplay({ focusCommentId: comment.id });
       showCommentToast("评论已更新", "success");
     } catch (error) {
       console.error("Comment update failed:", error);
@@ -1259,7 +1698,7 @@ async function deleteComment(comment) {
       throw new Error(data.error || "评论删除失败");
     }
     currentComments = currentComments.filter((entry) => entry.id !== comment.id);
-    renderCommentsPanel();
+    refreshCommentDisplay();
     showCommentToast("评论已删除", "success");
   } catch (error) {
     console.error("Comment delete failed:", error);
@@ -1359,6 +1798,7 @@ function ensureCommentUI() {
     submitButton,
     cancelButton,
     pendingText: "",
+    pendingAnchor: null,
   };
   return commentUI;
 }
@@ -1393,15 +1833,16 @@ function handleSelectionMouseUp(event) {
     hideCommentUI();
     return;
   }
-  showCommentTrigger(range.getBoundingClientRect(), text.trim());
+  showCommentTrigger(range.getBoundingClientRect(), text.trim(), createSelectionAnchor(article, range, text.trim()));
 }
 
-function showCommentTrigger(rect, text) {
+function showCommentTrigger(rect, text, anchor) {
   if (!activeItem || activeItem.format !== "markdown") {
     return;
   }
   const ui = ensureCommentUI();
   ui.pendingText = text;
+  ui.pendingAnchor = anchor;
   ui.trigger.dataset.text = text;
   ui.trigger.hidden = false;
   const left = clamp(rect.right - 8, 12, window.innerWidth - 12 - estimateTriggerWidth());
@@ -1449,6 +1890,7 @@ function closeCommentComposer() {
   commentUI.overlay.hidden = true;
   commentUI.textarea.value = "";
   commentUI.pendingText = "";
+  commentUI.pendingAnchor = null;
 }
 
 async function submitComment() {
@@ -1462,6 +1904,7 @@ async function submitComment() {
     return;
   }
   const selectedText = ui.pendingText;
+  const anchor = ui.pendingAnchor || {};
   ui.submitButton.disabled = true;
   ui.cancelButton.disabled = true;
   ui.textarea.disabled = true;
@@ -1473,6 +1916,9 @@ async function submitComment() {
         documentPath: activeItem.path,
         selectedText,
         content,
+        anchorPrefix: anchor.anchorPrefix || "",
+        anchorSuffix: anchor.anchorSuffix || "",
+        textIndex: Number.isInteger(anchor.textIndex) ? anchor.textIndex : -1,
       }),
     });
     const data = await response.json().catch(() => ({}));
@@ -1480,8 +1926,8 @@ async function submitComment() {
       throw new Error(data.error || "评论提交失败");
     }
     currentComments = [...currentComments, data];
-    renderCommentsPanel();
     closeCommentComposer();
+    refreshCommentDisplay({ focusCommentId: data.id });
     showCommentToast("评论已添加", "success");
   } catch (error) {
     console.error("Comment submit failed:", error);
@@ -1540,6 +1986,11 @@ async function fetchCurrentUser() {
 }
 
 document.addEventListener("mousedown", (event) => {
+  const popover = document.querySelector(".comment-popover");
+  if (popover && !popover.contains(event.target) && !event.target.closest(".comment-highlight")) {
+    closeCommentPopover();
+  }
+
   if (!commentUI || commentUI.overlay.hidden) {
     return;
   }
@@ -1556,10 +2007,12 @@ window.addEventListener("scroll", () => {
   if (!commentUI.trigger.hidden || !commentUI.overlay.hidden) {
     hideCommentUI();
   }
+  closeCommentPopover();
 }, true);
 
 window.addEventListener("resize", () => {
   hideCommentUI();
+  closeCommentPopover();
 });
 
 refreshButton.addEventListener("click", refreshDocs);

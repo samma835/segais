@@ -23,6 +23,7 @@ const dataDir = path.join(rootDir, "data");
 const commentsDbPath = path.join(dataDir, "comments.sqlite");
 const maxSelectedTextLength = 4000;
 const maxCommentContentLength = 4000;
+const maxCommentAnchorLength = 500;
 const maxPdfHtmlLength = 5 * 1024 * 1024;
 const naturalNameCollator = new Intl.Collator("zh-Hans-CN", {
   numeric: true,
@@ -318,7 +319,17 @@ function initCommentsDatabase() {
     CREATE INDEX IF NOT EXISTS idx_comments_path_created
       ON comments(document_path, created_at);
   `);
+  ensureCommentsColumn(db, "anchor_prefix", "anchor_prefix TEXT NOT NULL DEFAULT ''");
+  ensureCommentsColumn(db, "anchor_suffix", "anchor_suffix TEXT NOT NULL DEFAULT ''");
+  ensureCommentsColumn(db, "text_index", "text_index INTEGER NOT NULL DEFAULT -1");
   return db;
+}
+
+function ensureCommentsColumn(db, columnName, definition) {
+  const columns = db.prepare("PRAGMA table_info(comments)").all();
+  if (!columns.some((column) => column.name === columnName)) {
+    db.exec(`ALTER TABLE comments ADD COLUMN ${definition}`);
+  }
 }
 
 const commentsDb = initCommentsDatabase();
@@ -326,20 +337,25 @@ const commentsDb = initCommentsDatabase();
 const commentsStmt = {
   listByPath: commentsDb.prepare(
     `SELECT id, document_path AS documentPath, selected_text AS selectedText,
-            content, author, created_at AS createdAt, updated_at AS updatedAt
+            content, author, anchor_prefix AS anchorPrefix, anchor_suffix AS anchorSuffix,
+            text_index AS textIndex, created_at AS createdAt, updated_at AS updatedAt
        FROM comments
        WHERE document_path = ?
        ORDER BY created_at ASC, id ASC`
   ),
   findById: commentsDb.prepare(
     `SELECT id, document_path AS documentPath, selected_text AS selectedText,
-            content, author, created_at AS createdAt, updated_at AS updatedAt
+            content, author, anchor_prefix AS anchorPrefix, anchor_suffix AS anchorSuffix,
+            text_index AS textIndex, created_at AS createdAt, updated_at AS updatedAt
        FROM comments
        WHERE id = ?`
   ),
   insert: commentsDb.prepare(
-    `INSERT INTO comments (document_path, selected_text, content, author, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?)`
+    `INSERT INTO comments (
+       document_path, selected_text, content, author,
+       anchor_prefix, anchor_suffix, text_index, created_at, updated_at
+     )
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ),
   updateContent: commentsDb.prepare(
     `UPDATE comments SET content = ?, updated_at = ? WHERE id = ?`
@@ -354,6 +370,9 @@ function serializeComment(row, username = "") {
     selectedText: row.selectedText,
     content: row.content,
     author: row.author,
+    anchorPrefix: row.anchorPrefix || "",
+    anchorSuffix: row.anchorSuffix || "",
+    textIndex: Number.isInteger(row.textIndex) ? row.textIndex : -1,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
     canEdit: Boolean(username) && row.author === username,
@@ -1297,6 +1316,9 @@ app.post(
     const documentPath = normalizeCommentDocPath(body.documentPath);
     const selectedText = readStringBodyField(body, "selectedText", maxSelectedTextLength);
     const content = readStringBodyField(body, "content", maxCommentContentLength);
+    const anchorPrefix = readStringBodyField(body, "anchorPrefix", maxCommentAnchorLength, { allowEmpty: true });
+    const anchorSuffix = readStringBodyField(body, "anchorSuffix", maxCommentAnchorLength, { allowEmpty: true });
+    const textIndex = Number.isInteger(Number(body.textIndex)) ? Number(body.textIndex) : -1;
     const now = new Date().toISOString();
 
     const result = commentsStmt.insert.run(
@@ -1304,6 +1326,9 @@ app.post(
       selectedText,
       content,
       req.user.username,
+      anchorPrefix,
+      anchorSuffix,
+      textIndex,
       now,
       now
     );
