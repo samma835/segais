@@ -55,13 +55,18 @@
 | recipientPhone | string | 是 |
 | communityId | string | 是 |
 | buildingId / unitId / roomId | string | 是 |
-| isDefault | boolean | 否 |
+
+`isDefault` 由系统维护：同用户同小区有且仅一个默认；新增时不接收客户端指定，该小区首条自动默认；通过 `PUT /takeout/addresses/{id}/default` 或列表切换默认。
 
 保存前须二次确认（前端交互）。
 
 ### 3.3 `PUT /takeout/addresses/{id}` / `DELETE /takeout/addresses/{id}`
 
-更新 / 删除地址。
+更新 / 删除地址。更新接口不接受变更 `isDefault`。
+
+### 3.4 `PUT /takeout/addresses/{id}/default`
+
+将指定地址设为该小区默认；同小区其他地址自动取消默认。
 
 ---
 
@@ -178,7 +183,8 @@
 | 车辆订单状态 | 分支 |
 |--------------|------|
 | 无进行中订单 | 装货页（尾号匹配） |
-| `PENDING_LOAD` | 装货页（继续装货） |
+| `PENDING_LOAD` 且未开门 | 装货页（输码匹配/继续装货） |
+| `PENDING_LOAD` 且已开门（`loadDoorOpenAt` 非空） | 装货骑手（`riderPhone` 一致）：恢复已开门装货页；**其他用户**：装货中介绍页 |
 | `DELIVERING` | 配送中业务介绍页（**无提前取货**） |
 | `PENDING_PICKUP` | 取货页 |
 
@@ -239,6 +245,8 @@
 
 | 版本 | 日期 | 变更内容 |
 |------|------|----------|
+| v2.7 | 2026-08-20 | 扫码解析：`PENDING_LOAD`+已开门分流装货骑手/访客；新增 `loadDoorOpenAt` |
+| v2.6 | 2026-08-19 | 地址默认由系统维护；新增 `PUT /takeout/addresses/{id}/default`；POST 不接受 isDefault |
 | v2.5 | 2026-08-18 | 订单 status 枚举统一大写（PENDING_LOAD 等） |
 | v2.4 | 2026-08-18 | PENDING_LOAD 建单、取消、拍照、外呼、超时关闭；删提前取出；3 分钟倒计时 |
 | v2.3 | 2026-08-14 | 0 元支付与 Banner |

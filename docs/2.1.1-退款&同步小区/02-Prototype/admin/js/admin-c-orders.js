@@ -23,6 +23,12 @@ var ADMIN_TAKEOUT_STATUS_MAP = {
   completed: { label: '已完成', type: 'info' },
   cancelled: { label: '已取消', type: 'info' },
   timeout_closed: { label: '超时关闭', type: 'danger' },
+  PENDING_LOAD: { label: '待装货', type: 'warning' },
+  DELIVERING: { label: '配送中', type: '' },
+  PENDING_PICKUP: { label: '待取货', type: 'warning' },
+  COMPLETED: { label: '已完成', type: 'info' },
+  CANCELLED: { label: '已取消', type: 'info' },
+  TIMEOUT_CLOSED: { label: '超时关闭', type: 'danger' },
 };
 
 /** 筛选项（租赁主态；外卖细态在列表直接展示） */
@@ -34,6 +40,26 @@ var ADMIN_RENTAL_STATUS_FILTER_MAP = {
   cancelled: ADMIN_RENTAL_STATUS_MAP.cancelled,
   timeout_closed: ADMIN_RENTAL_STATUS_MAP.timeout_closed,
 };
+
+var ADMIN_TAKEOUT_STATUS_FILTER_MAP = {
+  pending_load: ADMIN_TAKEOUT_STATUS_MAP.pending_load,
+  delivering: ADMIN_TAKEOUT_STATUS_MAP.delivering,
+  pending_pickup: ADMIN_TAKEOUT_STATUS_MAP.pending_pickup,
+  completed: ADMIN_TAKEOUT_STATUS_MAP.completed,
+  cancelled: ADMIN_TAKEOUT_STATUS_MAP.cancelled,
+  timeout_closed: ADMIN_TAKEOUT_STATUS_MAP.timeout_closed,
+  PENDING_LOAD: ADMIN_TAKEOUT_STATUS_MAP.PENDING_LOAD,
+  DELIVERING: ADMIN_TAKEOUT_STATUS_MAP.DELIVERING,
+  PENDING_PICKUP: ADMIN_TAKEOUT_STATUS_MAP.PENDING_PICKUP,
+  COMPLETED: ADMIN_TAKEOUT_STATUS_MAP.COMPLETED,
+  CANCELLED: ADMIN_TAKEOUT_STATUS_MAP.CANCELLED,
+  TIMEOUT_CLOSED: ADMIN_TAKEOUT_STATUS_MAP.TIMEOUT_CLOSED,
+};
+
+/** 聚合列表筛选项（租赁 + 外卖） */
+var ADMIN_COMBINED_STATUS_FILTER_MAP = Object.assign({}, ADMIN_RENTAL_STATUS_FILTER_MAP, ADMIN_TAKEOUT_STATUS_FILTER_MAP);
+
+var ADMIN_TAKEOUT_ONGOING_STATUSES = ['pending_load', 'delivering', 'pending_pickup', 'PENDING_LOAD', 'DELIVERING', 'PENDING_PICKUP'];
 
 var ADMIN_ORDER_MODE_FILTER_MAP = {
   takeout: { label: '外卖订单', tagType: 'warning' },
@@ -51,6 +77,7 @@ var ADMIN_STOP_STATUS_MAP = {
   in_transit: { label: '前往中', type: '' },
   waiting: { label: '已到达', type: 'warning' },
   completed: { label: '已完成', type: 'success' },
+  cancelled: { label: '已取消', type: 'info' },
 };
 
 var ADMIN_STOP_ROLE_MAP = {
@@ -111,14 +138,33 @@ function resolveAdminOrderStatus(status) {
 }
 
 function resolveAdminOrderStatusMeta(order) {
-  if (order.businessType === 'takeout') {
-    return ADMIN_TAKEOUT_STATUS_MAP[order.status] || { label: order.status, type: 'info' };
+  var isTakeout = order.businessType === 'takeout' || order.orderMode === 'takeout';
+  if (isTakeout) {
+    var st = typeof normalizeTakeoutOrderStatus === 'function'
+      ? normalizeTakeoutOrderStatus(order.status)
+      : order.status;
+    if (ADMIN_TAKEOUT_STATUS_MAP[st]) return ADMIN_TAKEOUT_STATUS_MAP[st];
+    var lower = String(st || '').toLowerCase();
+    if (ADMIN_TAKEOUT_STATUS_MAP[lower]) return ADMIN_TAKEOUT_STATUS_MAP[lower];
+    if (typeof takeoutStatusDisplayLabel === 'function') {
+      return { label: takeoutStatusDisplayLabel(st), type: 'info' };
+    }
+    return { label: st || '—', type: 'info' };
   }
-  return ADMIN_RENTAL_STATUS_MAP[resolveAdminOrderStatus(order.status)] || { label: order.status, type: 'info' };
+  return ADMIN_RENTAL_STATUS_MAP[resolveAdminOrderStatus(order.status)] || {
+    label: typeof statusLabel === 'function' ? statusLabel(order.status) : (order.status || '—'),
+    type: 'info',
+  };
 }
 
 function enrichAdminOrder(o) {
   var order = Object.assign({}, o);
+  if (order.businessType === 'takeout' || order.orderMode === 'takeout') {
+    order.businessType = order.businessType || 'takeout';
+    if (order.status && typeof normalizeTakeoutOrderStatus === 'function') {
+      order.status = normalizeTakeoutOrderStatus(order.status);
+    }
+  }
   var modeMeta = resolveAdminOrderMode(order);
   if (!order.payNo && order.payTransactionId) order.payNo = order.payTransactionId;
   if (!order.refundNo && order.refundTransactionId) order.refundNo = order.refundTransactionId;
@@ -147,8 +193,10 @@ function enrichAdminOrder(o) {
       ? '单次配送'
       : (o.billingType === 'per_stop' ? '按停靠点' : adminBillingLabel(o.billingType)),
     statusMeta: resolveAdminOrderStatusMeta(order),
-    normalizedStatus: order.businessType === 'takeout'
-      ? (ADMIN_RENTAL_LEGACY_STATUS_ALIASES[order.status] || order.status)
+    normalizedStatus: order.businessType === 'takeout' || order.orderMode === 'takeout'
+      ? (typeof normalizeTakeoutOrderStatus === 'function'
+        ? normalizeTakeoutOrderStatus(order.status)
+        : (ADMIN_RENTAL_LEGACY_STATUS_ALIASES[order.status] || order.status))
       : resolveAdminOrderStatus(order.status),
     userNickname: o.userNickname || '微信用户',
     userPhone: o.userPhone || (typeof MOCK !== 'undefined' ? MOCK.userPhone : ''),
@@ -546,9 +594,23 @@ function getAdminCOrders() {
   });
 }
 
-/** @deprecated 兼容旧引用 */
+function getAdminTakeoutOrders() {
+  return getAdminCOrders().filter(function (o) {
+    return o.businessType === 'takeout' || o.orderMode === 'takeout';
+  });
+}
+
 function getAdminRentalOrders() {
-  return getAdminCOrders();
+  return getAdminCOrders().filter(function (o) {
+    var mode = o.orderMode || resolveAdminOrderModeKey(o);
+    return mode === 'rental';
+  });
+}
+
+function adminOrderDetailHref(order) {
+  var isTakeout = order && (order.businessType === 'takeout' || order.orderMode === 'takeout');
+  var page = isTakeout ? 'C端外卖订单.html' : 'C端订单.html';
+  return page + '?orderNo=' + encodeURIComponent(order.orderNo);
 }
 
 function buildAdminOrderTimeline(o) {
@@ -599,12 +661,12 @@ function buildAdminOrderTimeline(o) {
 }
 
 function appendAdminTimelineCancelRefundRows(rows, o) {
-  if (o.cancelledAt && !hasAdminTimelineEvent(rows, '运营取消订单') && !hasAdminTimelineEvent(rows, '用户取消')) {
+  if (o.cancelledAt && !hasAdminTimelineEvent(rows, '运营强制取消订单') && !hasAdminTimelineEvent(rows, '运营取消订单') && !hasAdminTimelineEvent(rows, '用户取消')) {
     rows.push({
-      event: o.cancelSource === 'admin' ? '运营取消订单' : '用户取消',
+      event: o.cancelSource === 'admin' ? '运营强制取消订单' : '用户取消',
       at: o.cancelledAt,
       operator: o.cancelSource === 'admin' ? '运营人员' : '—',
-      remark: o.paidAt ? '已触发自动退款' : '未支付取消',
+      remark: o.paidAt ? '订单已取消；退款需另行发起' : '未支付取消',
     });
   }
   if ((o.refundStatus === 'refunding' || o.refundStatus === 'refunded') &&

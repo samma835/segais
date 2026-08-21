@@ -222,6 +222,44 @@
 .door-depart-success {
   text-align: center;
 }
+.rider-delivery-address-card {
+  margin: 16px 0 4px;
+  padding: 14px 14px 12px;
+  border-radius: 12px;
+  background: #f6ffed;
+  border: 1px solid #b7eb8f;
+  text-align: left;
+}
+.rider-delivery-address-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #389e0d;
+  margin-bottom: 6px;
+}
+.rider-delivery-address-tip {
+  margin: 0 0 10px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #666;
+}
+.rider-delivery-address-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: #1a3a4a;
+  margin-bottom: 4px;
+}
+.rider-delivery-address-room {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.45;
+  color: #1a3a4a;
+  word-break: keep-all;
+}
+.rider-delivery-address-phone {
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--sub);
+}
 .door-depart-order-row {
   display: flex;
   align-items: center;
@@ -284,6 +322,12 @@
 .takeout-early-pickup-link:active { color: #666; }
 .door-delivering-nav .nav-title { font-size: 16px; }
 .door-delivering-hero { padding-bottom: 8px; }
+.door-loading-busy-tip {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--sub);
+  line-height: 1.5;
+}
 .door-delivering-intro-wrap {
   padding: 0 16px 24px;
 }

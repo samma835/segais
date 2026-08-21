@@ -148,7 +148,7 @@ function renderTakeoutDetail(order) {
         ? '<button class="btn btn-mint btn-block" id="btn-close-pickup">关门完成取货</button>'
         : '<button class="btn btn-mint btn-block" id="btn-open-pickup">开门取件</button>',
     },
-    completed: { title: '订单已完成', sub: '配送费 ¥' + Number(order.amount).toFixed(2) + ' · 感谢使用', icon: 'check-circle-outlined', actions: '<a href="takeout-home.html" class="btn btn-mint btn-block">再来一单</a>' },
+    completed: { title: '订单已完成', sub: '配送费 ¥' + Number(order.amount).toFixed(2) + ' · 感谢使用', icon: 'check-circle-outlined', actions: '<a href="../index.html" class="btn btn-mint btn-block">返回原型导航</a>' },
   };
   var cfg = statusConfig[order.status] || statusConfig.pending_load;
   var heroCls = 'status-hero mint status-hero-row';

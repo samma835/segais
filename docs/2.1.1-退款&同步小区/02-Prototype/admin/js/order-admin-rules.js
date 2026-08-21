@@ -1,27 +1,34 @@
-/** 运营后台 · C 端订单退款 / 取消规则与 Demo 写库 */
+/** 运营后台 · C 端订单退款 / 强制取消规则与 Demo 写库 */
 
 var ADMIN_REFUND_BLOCK_STATUSES = ['refunding', 'refunded'];
+var ADMIN_TERMINAL_STATUSES = [
+  'cancelled', 'completed', 'timeout_closed',
+  'CANCELLED', 'COMPLETED', 'TIMEOUT_CLOSED',
+];
 
 function isOrderPaidForAdmin(order) {
   if (!order) return false;
   return !!(order.paidAt || order.payStatus === 'success' || order.paymentStatus === 'paid');
 }
 
-function isWaveNotDeparted(order) {
+function isWaveDeparted(order) {
   if (!order) return false;
-  if (order.departedAt || order.leftDepotAt) return false;
-  if (order.wave && order.wave.waveStatus && order.wave.waveStatus !== 'pending') return false;
-  return true;
+  if (order.departedAt || order.leftDepotAt) return true;
+  if (order.wave && order.wave.waveStatus && order.wave.waveStatus !== 'pending') return true;
+  return false;
 }
 
-function isRentalBeforeFirstStop(order) {
-  var stops = order.stops || order.waypoints || [];
-  if (!stops.length) return true;
-  return !stops[0].continuedAt;
+function resolveAdminOrderMode(order) {
+  if (typeof resolveAdminOrderModeKey === 'function') return resolveAdminOrderModeKey(order);
+  if (order.businessType === 'takeout') return 'takeout';
+  if (order.orderVersion === 2 || (order.stops && order.stops.length)) return 'rental';
+  return 'rental';
 }
 
 function canAdminRefund(order) {
   if (!isOrderPaidForAdmin(order)) return false;
+  var mode = resolveAdminOrderMode(order);
+  if (mode !== 'takeout' && mode !== 'rental') return false;
   var rs = order.refundStatus;
   if (rs && ADMIN_REFUND_BLOCK_STATUSES.indexOf(rs) >= 0) return false;
   return true;
@@ -29,6 +36,8 @@ function canAdminRefund(order) {
 
 function adminRefundBlockReason(order) {
   if (!order) return '订单不存在';
+  var mode = resolveAdminOrderMode(order);
+  if (mode !== 'takeout' && mode !== 'rental') return '仅支持用户租赁与外卖订单';
   if (!isOrderPaidForAdmin(order)) return '未支付订单不可退款';
   var rs = order.refundStatus;
   if (rs === 'refunding') return '退款处理中';
@@ -36,35 +45,30 @@ function adminRefundBlockReason(order) {
   return '';
 }
 
-function canAdminCancel(order) {
+function canAdminForceCancel(order) {
   if (!order) return false;
-  var mode = typeof resolveAdminOrderModeKey === 'function'
-    ? resolveAdminOrderModeKey(order)
-    : (order.businessType === 'takeout' ? 'takeout' : 'rental');
+  var mode = resolveAdminOrderMode(order);
   if (mode !== 'takeout' && mode !== 'rental') return false;
-  if (['cancelled', 'completed', 'timeout_closed'].indexOf(order.status) >= 0) return false;
-  if (!isWaveNotDeparted(order)) return false;
-  if (mode === 'takeout') return order.status === 'pending_load';
-  if (mode === 'rental') {
-    if (order.status === 'pending_pay' || order.status === 'paying') return true;
-    return isRentalBeforeFirstStop(order);
-  }
-  return false;
+  if (ADMIN_TERMINAL_STATUSES.indexOf(order.status) >= 0) return false;
+  return true;
 }
 
-function adminCancelBlockReason(order) {
+function adminForceCancelBlockReason(order) {
   if (!order) return '订单不存在';
-  var mode = typeof resolveAdminOrderModeKey === 'function'
-    ? resolveAdminOrderModeKey(order)
-    : (order.businessType === 'takeout' ? 'takeout' : 'rental');
+  var mode = resolveAdminOrderMode(order);
   if (mode !== 'takeout' && mode !== 'rental') return '仅支持用户租赁与外卖订单';
-  if (['cancelled', 'completed', 'timeout_closed'].indexOf(order.status) >= 0) return '订单已结束，不可取消';
-  if (!isWaveNotDeparted(order)) return '车辆已离站，不可取消';
-  if (mode === 'takeout' && order.status !== 'pending_load') return '外卖订单须在装货前取消';
-  if (mode === 'rental' && order.status !== 'pending_pay' && order.status !== 'paying' && !isRentalBeforeFirstStop(order)) {
-    return '租赁订单须在首站离开前取消';
-  }
+  if (ADMIN_TERMINAL_STATUSES.indexOf(order.status) >= 0) return '订单已结束，不可强制取消';
   return '';
+}
+
+/** @deprecated 兼容旧引用 */
+function canAdminCancel(order) {
+  return canAdminForceCancel(order);
+}
+
+/** @deprecated 兼容旧引用 */
+function adminCancelBlockReason(order) {
+  return adminForceCancelBlockReason(order);
 }
 
 function generateAdminRefundNo() {
@@ -105,6 +109,95 @@ function loadAdminOrderRaw(orderNo) {
   return null;
 }
 
+function cancelAllStops(order) {
+  var stops = order.stops || order.waypoints || [];
+  var count = 0;
+  stops.forEach(function (stop) {
+    if (stop.status !== 'cancelled') count += 1;
+    stop.status = 'cancelled';
+  });
+  return count;
+}
+
+function applyForceCancelWave(order) {
+  var departed = isWaveDeparted(order);
+  var now = new Date().toISOString();
+  var waveStatus;
+
+  if (!order.wave) {
+    order.wave = { waveId: 'W_' + order.orderNo, waveStatus: departed ? 'releasing' : 'cancelled' };
+  }
+
+  if (departed) {
+    order.wave.waveStatus = 'releasing';
+    order.wave.cancelRequestedAt = now;
+    waveStatus = 'releasing';
+  } else {
+    order.wave.waveStatus = 'cancelled';
+    order.wave.cancelledAt = now;
+    waveStatus = 'cancelled';
+  }
+
+  appendAdminOperationLog(order, {
+    event: '波次释放',
+    operator: '系统',
+    remark: 'waveStatus=' + waveStatus + (departed ? '；返基站后置 cancelled' : ''),
+  });
+
+  return { waveStatus: waveStatus, departed: departed };
+}
+
+function applyForceCancelVehicle(order, departed) {
+  var vehicleStatus;
+
+  if (departed) {
+    vehicleStatus = 'returning';
+    order.vehicleStatus = 'returning';
+  } else {
+    vehicleStatus = 'standby';
+    order.vehicleStatus = 'standby';
+  }
+
+  order.activeOrderNo = null;
+
+  appendAdminOperationLog(order, {
+    event: '车辆释放',
+    operator: '系统',
+    remark: 'vehicleStatus=' + vehicleStatus + (departed ? '；返基站后置 standby' : ''),
+  });
+
+  return { vehicleStatus: vehicleStatus };
+}
+
+/** @deprecated 兼容旧引用 */
+function applyForceCancelDispatch(order) {
+  var waveResult = applyForceCancelWave(order);
+  return Object.assign(applyForceCancelVehicle(order, waveResult.departed), waveResult);
+}
+
+function simulateReturnToBaseAfterForceCancel(orderNo) {
+  var order = loadAdminOrderRaw(orderNo);
+  if (!order || order.status !== 'cancelled') return null;
+  if (!order.wave || order.wave.waveStatus !== 'releasing') return null;
+
+  var now = new Date().toISOString();
+  order.wave.waveStatus = 'cancelled';
+  order.wave.returnedAt = now;
+  order.vehicleStatus = 'standby';
+  appendAdminOperationLog(order, {
+    event: '波次取消完成',
+    operator: '系统',
+    remark: '车辆已返基站，waveStatus=cancelled',
+  });
+  appendAdminOperationLog(order, {
+    event: '车辆待命',
+    operator: '系统',
+    remark: 'vehicleStatus=standby',
+  });
+  persistAdminOrder(order);
+  return enrichAdminOrder(order);
+}
+
 function adminRefundOrder(orderNo, options) {
   options = options || {};
   var order = loadAdminOrderRaw(orderNo);
@@ -141,50 +234,61 @@ function adminRefundOrder(orderNo, options) {
   return { ok: true, order: enrichAdminOrder(order), message: '已发起退款，预计原路退回' };
 }
 
-function adminCancelOrder(orderNo, options) {
+function adminForceCancelOrder(orderNo, options) {
   options = options || {};
   var order = loadAdminOrderRaw(orderNo);
   if (!order) return { ok: false, message: '订单不存在' };
-  if (!canAdminCancel(order)) return { ok: false, message: adminCancelBlockReason(order) };
+  if (!canAdminForceCancel(order)) return { ok: false, message: adminForceCancelBlockReason(order) };
 
   var now = new Date().toISOString();
+
+  // 四步同步事务（Mock：顺序 子波次 → 波次 → 订单 → 车辆）
+  var stopsCancelledCount = cancelAllStops(order);
+  if (stopsCancelledCount > 0) {
+    appendAdminOperationLog(order, {
+      event: '子波次取消',
+      operator: '系统',
+      remark: 'stops[] 全部 status=cancelled，共 ' + stopsCancelledCount + ' 个停靠点',
+    });
+  }
+
+  var waveResult = applyForceCancelWave(order);
+
   order.status = 'cancelled';
   order.cancelledAt = now;
   order.cancelSource = 'admin';
+
+  var vehicleResult = applyForceCancelVehicle(order, waveResult.departed);
+
   appendAdminOperationLog(order, {
-    event: '运营取消订单',
+    event: '运营强制取消订单',
     operator: options.operator || '运营人员',
-    remark: isOrderPaidForAdmin(order) ? '已触发自动全额退款' : '未支付关单',
+    remark: isOrderPaidForAdmin(order) ? '订单已取消；退款需另行发起' : '未支付关单',
   });
-
-  if (isOrderPaidForAdmin(order) && canAdminRefund(order)) {
-    order.refundStatus = 'refunding';
-    order.refundNo = generateAdminRefundNo();
-    order.refundInitiatedAt = now;
-  }
-
-  if (order.wave) {
-    order.wave.waveStatus = 'cancelled';
-  }
 
   persistAdminOrder(order);
 
-  if (order.refundStatus === 'refunding') {
+  if (waveResult.departed) {
     setTimeout(function () {
-      var fresh = loadAdminOrderRaw(orderNo);
-      if (!fresh || fresh.refundStatus !== 'refunding') return;
-      fresh.refundStatus = 'refunded';
-      fresh.refundedAt = new Date().toISOString();
-      appendAdminOperationLog(fresh, {
-        event: '退款成功',
-        operator: '系统',
-        remark: getOrderRefundNo(fresh) || fresh.refundNo,
-      });
-      persistAdminOrder(fresh);
-    }, 1500);
+      simulateReturnToBaseAfterForceCancel(orderNo);
+    }, 2500);
   }
 
-  return { ok: true, order: enrichAdminOrder(order), message: '订单已取消' + (order.refundStatus ? '，退款处理中' : '') };
+  return {
+    ok: true,
+    order: enrichAdminOrder(order),
+    message: '订单已强制取消'
+      + (isOrderPaidForAdmin(order) ? '；如需退款请另行发起' : '')
+      + (waveResult.departed ? '；车辆返基站后将释放波次与车辆' : ''),
+    waveStatus: waveResult.waveStatus,
+    vehicleStatus: vehicleResult.vehicleStatus,
+    stopsCancelledCount: stopsCancelledCount,
+  };
+}
+
+/** @deprecated 兼容旧引用 */
+function adminCancelOrder(orderNo, options) {
+  return adminForceCancelOrder(orderNo, options);
 }
 
 function simulateAdminRefundComplete(orderNo) {

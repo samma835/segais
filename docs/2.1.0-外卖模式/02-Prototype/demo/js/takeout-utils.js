@@ -615,16 +615,32 @@ function promptRiderReopenConfirm(onConfirm) {
   });
 }
 
-function promptRiderCancelTaskConfirm(onConfirm) {
-  showPhoneCenterDialog({
-    title: '确认取消任务',
-    contentHtml:
-      '<p class="door-confirm-tip">确定取消本次配送任务？</p>' +
-      '<p class="door-confirm-tip" style="margin-top:8px">取消后订单将关闭，车辆可继续接单。</p>',
-    confirmText: '确认取消',
-    cancelText: '暂不取消',
-    onConfirm: onConfirm,
-  });
+function bindRiderDepartSuccessPage(order) {
+  var copyBtn = document.getElementById('btn-copy-depart-order');
+  if (copyBtn && order && order.orderNo) {
+    copyBtn.onclick = function () {
+      if (typeof copyTakeoutText === 'function') copyTakeoutText(order.orderNo, '订单号已复制');
+    };
+  }
+}
+
+function buildRiderDeliveryAddressCardHtml(order, options) {
+  options = options || {};
+  if (!order) return '';
+  var name = order.recipientName || '—';
+  var addr = formatTakeoutDeliveryRoom(order);
+  var phone = typeof maskPhone === 'function'
+    ? maskPhone(order.recipientPhone || order.userPhone || '')
+    : (order.recipientPhone || order.userPhone || '');
+  return '<div class="rider-delivery-address-card">' +
+    '<div class="rider-delivery-address-label">' + (options.title || '送达地址') + '</div>' +
+    (options.tip
+      ? '<p class="rider-delivery-address-tip">' + options.tip + '</p>'
+      : '') +
+    '<div class="rider-delivery-address-name">收货人：' + name + '</div>' +
+    '<div class="rider-delivery-address-room">' + addr + '</div>' +
+    (phone ? '<div class="rider-delivery-address-phone">' + phone + '</div>' : '') +
+    '</div>';
 }
 
 function buildRiderDepartSuccessHtml(order) {
@@ -633,6 +649,9 @@ function buildRiderDepartSuccessHtml(order) {
   return '<div class="door-page-hero door-depart-success">' +
     '<h2>发车成功</h2>' +
     '<p>订单已进入配送中</p>' +
+    buildRiderDeliveryAddressCardHtml(order, {
+      tip: '请再次核对送达地址是否正确，如有误请联系客服',
+    }) +
     '<div class="door-depart-order-row">' +
     '<span class="door-depart-order-label">订单号</span>' +
     '<span class="order-no-copy">' +
@@ -641,26 +660,9 @@ function buildRiderDepartSuccessHtml(order) {
     (typeof antIcon === 'function' ? antIcon('copy-outlined', 14) : '复制') +
     '</button></span></div>' +
     '<div class="door-depart-hint">' +
-    '<p class="rider-helper-line">货物装错了？点击<a href="#" class="door-text-link" id="link-cancel-task">取消任务</a>。</p>' +
-    '<p class="rider-helper-line">车辆未启动？请联系客服 <a href="tel:' + csPhone + '" class="door-text-link">' + csPhone + '</a> 处理。</p>' +
+    '<p class="rider-helper-line">车辆未启动或配送异常？请联系客服 <a href="tel:' + csPhone + '" class="door-text-link">' + csPhone + '</a> 处理。</p>' +
     '</div>' +
     '<a href="home.html" class="btn btn-mint" style="margin-top:16px;display:inline-block">返回首页</a></div>';
-}
-
-function bindRiderDepartSuccessPage(order, onCancelTask) {
-  var copyBtn = document.getElementById('btn-copy-depart-order');
-  if (copyBtn && order && order.orderNo) {
-    copyBtn.onclick = function () {
-      if (typeof copyTakeoutText === 'function') copyTakeoutText(order.orderNo, '订单号已复制');
-    };
-  }
-  var cancelLink = document.getElementById('link-cancel-task');
-  if (cancelLink) {
-    cancelLink.onclick = function (e) {
-      e.preventDefault();
-      promptRiderCancelTaskConfirm(onCancelTask);
-    };
-  }
 }
 
 function promptRiderCancelConfirm(onConfirm) {
@@ -685,19 +687,25 @@ function buildPickupGuideHtml() {
   return '<div class="door-guide-card">' +
     '<strong>取货指引</strong>' +
     '1. 输入手机号后 4 位<br/>' +
-    '2. 支付配送费（' + payStep + '）<br/>' +
-    '3. 开门取走外卖并关门完成' +
+    '2. 确认收货房间<br/>' +
+    '3. 支付配送费（' + payStep + '）<br/>' +
+    '4. 开门取走外卖并关门完成' +
     '</div>';
 }
 
-function promptPickupDoorRoomConfirm(order, onConfirm) {
+function promptPickupDoorRoomConfirm(order, onConfirm, options) {
+  options = options || {};
   var room = formatTakeoutDeliveryRoom(order);
+  var needPay = !!options.needPay;
+  var tip = needPay
+    ? '请核对收货房间是否与您的订单一致，确认无误后将支付配送费并开门取货。'
+    : '请核对收货房间是否与您的订单一致，确认无误后再开门取货。';
   showPhoneCenterDialog({
     title: '确认收货房间',
     contentHtml:
-      '<p class="door-confirm-tip">请核对收货房间是否与您的订单一致，确认无误后再开门取货。</p>' +
+      '<p class="door-confirm-tip">' + tip + '</p>' +
       '<div class="door-confirm-room">' + room + '</div>',
-    confirmText: '确认开门',
+    confirmText: options.confirmText || (needPay ? '确认并继续' : '确认开门'),
     cancelText: '返回修改',
     onConfirm: onConfirm,
   });

@@ -97,8 +97,10 @@ function renderTakeoutBoundCard(communityId, hasService) {
     '</div>' +
     '<div class="yuefan-home-code-box">' +
     '<div class="yuefan-home-code-text">' + copyText + '</div>' +
+    '<div class="yuefan-home-code-foot">' +
+    '<span class="form-hint yuefan-home-code-guide">复制配送码至外卖平台备注</span>' +
     '<button type="button" class="yuefan-home-copy-btn" id="btn-copy-rider-code">' + copyIcon + '复制</button>' +
-    '</div>' +
+    '</div></div>' +
     buildTakeoutServiceInfoHtml(communityId) +
     buildTakeoutUsageGuideHtml() +
     '</div>';

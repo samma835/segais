@@ -57,6 +57,10 @@ function resolveDemoNavActiveId(bodyId) {
     if (bodyId === 'vehicle-load' && (params.get('demoStatus') === 'DELIVERING' || params.get('demoStatus') === 'delivering')) {
       return 'vehicle-load-delivering';
     }
+    if (bodyId === 'vehicle-load' && params.get('demoStatus') === 'PENDING_LOAD' && params.get('demoLoadOpen') === '1') {
+      if (params.get('demoRole') === 'guest') return 'vehicle-load-loading-guest';
+      return 'vehicle-load-loading-rider';
+    }
     if (bodyId === 'takeout-address' || bodyId === 'takeout-address-edit') {
       return 'takeout-address';
     }

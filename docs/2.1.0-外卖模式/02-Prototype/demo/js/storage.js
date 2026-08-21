@@ -533,6 +533,7 @@ const Store = {
     order.status = 'DELIVERING';
     order.departedAt = now;
     order.updatedAt = now;
+    delete order.loadDoorOpenAt;
     order.loadClosePhotoUrl = 'https://picsum.photos/seed/load-' + order.orderNo + '/400/300';
     order.loadClosePhotoAt = now;
     this.appendTakeoutOpLog(order, {
@@ -560,6 +561,7 @@ const Store = {
     order.cancelledAt = now;
     order.cancelledBy = cancelledBy || 'rider';
     order.updatedAt = now;
+    delete order.loadDoorOpenAt;
     this.appendTakeoutOpLog(order, {
       event: '取消订单',
       operatorRole: cancelledBy === 'admin' ? 'admin' : 'rider',
@@ -688,10 +690,51 @@ const Store = {
     }) || null;
   },
 
+  isTakeoutLoadDoorOpen(order) {
+    return !!(order && order.status === 'PENDING_LOAD' && order.loadDoorOpenAt);
+  },
+
+  isTakeoutLoadRider(order) {
+    if (!order || !order.riderPhone) return false;
+    var phone = String(this.getBoundPhone() || '').replace(/\D/g, '');
+    var rider = String(order.riderPhone || '').replace(/\D/g, '');
+    return !!(phone && rider && phone === rider);
+  },
+
+  restoreRiderLoadSession(sn, order) {
+    if (!order || !this.isTakeoutLoadDoorOpen(order)) return null;
+    var session = {
+      sn: sn,
+      orderNo: order.orderNo,
+      code: order.cabinetCode || order.openCode || '',
+      doorOpenAt: order.loadDoorOpenAt,
+    };
+    if (typeof setRiderLoadSession === 'function') setRiderLoadSession(session);
+    return session;
+  },
+
+  resolveRiderLoadSession(sn) {
+    var session = typeof getRiderLoadSession === 'function' ? getRiderLoadSession() : null;
+    if (session && session.sn === sn) return session;
+    var order = this.getActiveTakeoutOrderBySn(sn);
+    if (order && order.status === 'PENDING_LOAD' && this.isTakeoutLoadRider(order)) {
+      return this.restoreRiderLoadSession(sn, order);
+    }
+    return null;
+  },
+
   resolveVehicleScan(sn, userId, scene) {
     var order = this.getActiveTakeoutOrderBySn(sn);
     if (order) {
       if (order.status === 'PENDING_LOAD') {
+        if (this.isTakeoutLoadDoorOpen(order)) {
+          var session = typeof getRiderLoadSession === 'function' ? getRiderLoadSession() : null;
+          var hasSession = session && session.sn === sn && session.orderNo === order.orderNo;
+          if (this.isTakeoutLoadRider(order) || hasSession) {
+            return { type: 'yuefan_load', sn: sn, order: order, resumeLoad: true };
+          }
+          return { type: 'loading_busy', sn: sn, order: order };
+        }
         return { type: 'yuefan_load', sn: sn, order: order };
       }
       if (order.status === 'DELIVERING') {
@@ -717,6 +760,7 @@ const Store = {
     if (order && order.status === 'PENDING_LOAD') {
       order.riderPhone = this.getBoundPhone();
       order.riderLoadAt = new Date().toISOString();
+      order.loadDoorOpenAt = order.riderLoadAt;
       order.updatedAt = order.riderLoadAt;
       this.appendTakeoutOpLog(order, {
         event: '装货开门',
@@ -738,14 +782,15 @@ const Store = {
 
   reopenRiderLoadDoor(sn) {
     if (!this.isPhoneBound()) return { ok: false, message: '请先绑定手机号' };
-    var session = getRiderLoadSession();
-    if (!session || session.sn !== sn) return { ok: false, message: '装货会话已失效，请重新扫码' };
+    var session = this.resolveRiderLoadSession(sn);
+    if (!session) return { ok: false, message: '装货会话已失效，请重新扫码' };
     var order = session.orderNo ? this.getOrder(session.orderNo) : null;
     if (!order || order.status !== 'PENDING_LOAD') {
       return { ok: false, message: '当前状态不可重新开门' };
     }
     var now = new Date().toISOString();
     session.doorOpenAt = now;
+    order.loadDoorOpenAt = now;
     setRiderLoadSession(session);
     order.updatedAt = now;
     this.appendTakeoutOpLog(order, {
@@ -760,8 +805,8 @@ const Store = {
 
   closeRiderLoadDoor(sn, auto) {
     if (!this.isPhoneBound()) return { ok: false, message: '请先绑定手机号' };
-    var session = getRiderLoadSession();
-    if (!session || session.sn !== sn) return { ok: false, message: '装货会话已失效，请重新扫码开门' };
+    var session = this.resolveRiderLoadSession(sn);
+    if (!session) return { ok: false, message: '装货会话已失效，请重新扫码开门' };
     try {
       var order = this.departTakeoutOrder(session, auto);
       setRiderLoadSession(null);
@@ -894,21 +939,43 @@ const Store = {
     });
   },
 
-  ensureScanDemoOrder(sn, status) {
+  ensureScanDemoOrder(sn, status, options) {
+    options = options || {};
     status = status || 'DELIVERING';
     var active = this.getActiveTakeoutOrderBySn(sn);
-    if (active) return active;
+    if (active && !options.force) {
+      if (options.loadDoorOpen && active.status === 'PENDING_LOAD') {
+        if (!active.loadDoorOpenAt) {
+          active.loadDoorOpenAt = new Date().toISOString();
+          active.riderLoadAt = active.loadDoorOpenAt;
+        }
+        if (!active.riderPhone) {
+          active.riderPhone = this.getBoundPhone() || (typeof MOCK !== 'undefined' ? MOCK.userPhone : '');
+        } else {
+          active.riderPhone = this.getBoundPhone() || active.riderPhone;
+        }
+        this.upsertOrder(active);
+      }
+      return active;
+    }
+    if (active && options.force) {
+      active.status = 'CANCELLED';
+      active.updatedAt = new Date().toISOString();
+      this.upsertOrder(active);
+      if (typeof setRiderLoadSession === 'function') setRiderLoadSession(null);
+    }
     var vehicle = this.findVehicleBySn(sn) || { id: 'v6', sn: sn, name: '越凡-YF001', perDeliveryPrice: 0 };
     var amountFen = typeof resolveTakeoutOrderPriceFen === 'function'
       ? resolveTakeoutOrderPriceFen(vehicle)
       : (vehicle.perDeliveryPrice || 0);
     var cabinetCode = getUserCabinetCode() || '1454';
     var profile = this.getUserProfile();
+    var demoPhone = this.getBoundPhone() || (typeof MOCK !== 'undefined' ? MOCK.userPhone : '');
     var now = Date.now();
     var order = {
       businessType: 'takeout',
       orderMode: 'takeout',
-      orderNo: sn === 'YF001' ? 'TO20260806002' : ('TO-DEMO-' + sn),
+      orderNo: sn === 'YF001' ? (status === 'PENDING_LOAD' ? 'TO20260806001' : 'TO20260806002') : ('TO-DEMO-' + sn),
       communityId: 'c1',
       vehicleId: vehicle.id,
       vehicleSn: sn,
@@ -917,10 +984,10 @@ const Store = {
       destinationRoom: { buildingName: '3栋', unitName: '1单元', roomName: '1202' },
       addressText: '阳光花园 3栋1单元1202',
       recipientName: '演示用户',
-      recipientPhone: typeof MOCK !== 'undefined' ? MOCK.userPhone : '',
-      userPhone: typeof MOCK !== 'undefined' ? MOCK.userPhone : '',
+      recipientPhone: demoPhone,
+      userPhone: demoPhone,
       userNickname: profile.nickname || '用户',
-      riderPhone: '13800138000',
+      riderPhone: demoPhone,
       cabinetCode: cabinetCode,
       openCode: cabinetCode,
       amount: amountFen / 100,
@@ -931,6 +998,10 @@ const Store = {
       updatedAt: new Date(now - 580000).toISOString(),
       operationLogs: [],
     };
+    if (status === 'PENDING_LOAD' && options.loadDoorOpen) {
+      order.riderLoadAt = new Date(now - 120000).toISOString();
+      order.loadDoorOpenAt = order.riderLoadAt;
+    }
     if (status === 'DELIVERING' || status === 'PENDING_PICKUP' || status === 'COMPLETED') {
       order.departedAt = new Date(now - 580000).toISOString();
       order.loadClosePhotoUrl = 'https://picsum.photos/seed/demo-load/400/300';

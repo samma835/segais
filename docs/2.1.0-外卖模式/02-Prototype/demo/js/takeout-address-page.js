@@ -8,6 +8,79 @@ function resolveTakeoutCommunityName(communityId) {
   return c ? c.name : communityId || '—';
 }
 
+function groupTakeoutAddressesByCommunity(list, currentCommunityId) {
+  var groups = {};
+  list.forEach(function (a) {
+    if (!groups[a.communityId]) groups[a.communityId] = [];
+    groups[a.communityId].push(a);
+  });
+  var communityIds = Object.keys(groups);
+  communityIds.sort(function (a, b) {
+    if (a === currentCommunityId) return -1;
+    if (b === currentCommunityId) return 1;
+    return resolveTakeoutCommunityName(a).localeCompare(resolveTakeoutCommunityName(b), 'zh-CN');
+  });
+  communityIds.forEach(function (cid) {
+    groups[cid].sort(function (a, b) {
+      if (a.isDefault && !b.isDefault) return -1;
+      if (!a.isDefault && b.isDefault) return 1;
+      return (a.createdAt || '').localeCompare(b.createdAt || '');
+    });
+  });
+  return { groups: groups, communityIds: communityIds };
+}
+
+function buildAddressItemCardHtml(a) {
+  return '<div class="addr-item-card' + (a.isDefault ? ' is-default' : '') + '">' +
+    '<div class="addr-item-top"><span class="addr-item-name">' + a.recipientName +
+    (a.isDefault ? ' <span class="addr-default-badge">默认</span>' : '') +
+    '</span><span class="addr-item-phone">' + a.recipientPhone + '</span></div>' +
+    '<div class="addr-item-room">' + a.addressText + '</div>' +
+    '<div class="addr-item-actions">' +
+    '<button type="button" data-edit="' + a.id + '">编辑</button>' +
+    (!a.isDefault ? '<button type="button" data-default="' + a.id + '">设为默认</button>' : '') +
+    '<button type="button" data-del="' + a.id + '">删除</button>' +
+    '</div></div>';
+}
+
+function promptDeleteAddressConfirm(onConfirm) {
+  if (typeof showPhoneCenterDialog === 'function') {
+    showPhoneCenterDialog({
+      title: '删除地址',
+      contentHtml: '<p class="door-confirm-tip">确定删除该收货地址？删除后不可恢复。</p>',
+      confirmText: '确认删除',
+      cancelText: '取消',
+      onConfirm: onConfirm,
+    });
+    return;
+  }
+  if (window.confirm('确定删除该地址？') && onConfirm) onConfirm();
+}
+
+function bindAddressListActions(community) {
+  var root = document.getElementById('addr-list-root');
+  if (!root) return;
+  root.querySelectorAll('[data-edit]').forEach(function (btn) {
+    btn.onclick = function () {
+      location.href = 'takeout-address-edit.html?id=' + encodeURIComponent(btn.getAttribute('data-edit'));
+    };
+  });
+  root.querySelectorAll('[data-default]').forEach(function (btn) {
+    btn.onclick = function () {
+      TakeoutAddressStore.setDefault(btn.getAttribute('data-default'));
+      initAddressListPage();
+    };
+  });
+  root.querySelectorAll('[data-del]').forEach(function (btn) {
+    btn.onclick = function () {
+      promptDeleteAddressConfirm(function () {
+        TakeoutAddressStore.remove(btn.getAttribute('data-del'));
+        initAddressListPage();
+      });
+    };
+  });
+}
+
 function initAddressListPage() {
   if (!Store.requirePhone()) return;
   var navBack = document.getElementById('nav-back');
@@ -15,11 +88,7 @@ function initAddressListPage() {
   var community = Store.getCommunity();
   if (!community) return;
   var root = document.getElementById('addr-list-root');
-  var list = TakeoutAddressStore.listAll().slice().sort(function (a, b) {
-    if (a.communityId === community.id && b.communityId !== community.id) return -1;
-    if (b.communityId === community.id && a.communityId !== community.id) return 1;
-    return 0;
-  });
+  var list = TakeoutAddressStore.listAll();
   if (!list.length) {
     root.innerHTML =
       '<div class="addr-empty-state">' +
@@ -29,43 +98,22 @@ function initAddressListPage() {
       '</div>';
     return;
   }
-  root.innerHTML = list.map(function (a) {
-    var inRange = a.communityId === community.id;
-    var rangeTag = inRange
-      ? ''
-      : ' <span class="addr-out-of-range-tag">超出配送范围</span>';
-    return '<div class="addr-item-card' + (a.isDefault && inRange ? ' is-default' : '') + (inRange ? '' : ' is-out-of-range') + '">' +
-      '<div class="addr-item-top"><span class="addr-item-name">' + a.recipientName +
-      (a.isDefault && inRange ? ' <span style="color:#1677ff;font-size:12px">默认</span>' : '') +
-      rangeTag + '</span>' +
-      '<span class="addr-item-phone">' + a.recipientPhone + '</span></div>' +
-      '<div class="addr-item-community">' + resolveTakeoutCommunityName(a.communityId) + '</div>' +
-      '<div class="addr-item-room">' + a.addressText + '</div>' +
-      '<div class="addr-item-actions">' +
-      '<button type="button" data-edit="' + a.id + '">编辑</button>' +
-      (inRange && !a.isDefault ? '<button type="button" data-default="' + a.id + '">设为默认</button>' : '') +
-      '<button type="button" data-del="' + a.id + '">删除</button>' +
-      '</div></div>';
+  var grouped = groupTakeoutAddressesByCommunity(list, community.id);
+  root.innerHTML = grouped.communityIds.map(function (communityId) {
+    var inRange = communityId === community.id;
+    var groupTag = inRange
+      ? '<span class="addr-group-tag is-current">当前小区</span>'
+      : '<span class="addr-group-tag is-out">超出配送范围</span>';
+    var itemsHtml = grouped.groups[communityId].map(buildAddressItemCardHtml).join('');
+    return '<section class="addr-group">' +
+      '<div class="addr-group-head">' +
+      '<span class="addr-group-name">' + resolveTakeoutCommunityName(communityId) + '</span>' +
+      groupTag +
+      '</div>' +
+      '<div class="addr-group-list">' + itemsHtml + '</div>' +
+      '</section>';
   }).join('');
-  root.querySelectorAll('[data-edit]').forEach(function (btn) {
-    btn.onclick = function () {
-      location.href = 'takeout-address-edit.html?id=' + encodeURIComponent(btn.getAttribute('data-edit'));
-    };
-  });
-  root.querySelectorAll('[data-default]').forEach(function (btn) {
-    btn.onclick = function () {
-      TakeoutAddressStore.setDefault(btn.getAttribute('data-default'), community.id);
-      initAddressListPage();
-    };
-  });
-  root.querySelectorAll('[data-del]').forEach(function (btn) {
-    btn.onclick = function () {
-      if (window.confirm('确定删除该地址？')) {
-        TakeoutAddressStore.remove(btn.getAttribute('data-del'));
-        initAddressListPage();
-      }
-    };
-  });
+  bindAddressListActions(community);
 }
 
 function bindAddrEditSelectors(community, existing) {
@@ -142,8 +190,19 @@ function collectAddrForm() {
       unitName: u ? u.name : '',
       roomName: room ? room.name : '',
     }),
-    isDefault: document.getElementById('addr-default').checked,
   };
+}
+
+function updateAddrDefaultHint() {
+  var hintEl = document.getElementById('addr-default-hint');
+  var communitySel = document.getElementById('addr-community');
+  var isEdit = !!document.getElementById('addr-id').value;
+  if (!hintEl || !communitySel || isEdit) return;
+  var cid = communitySel.value;
+  var hasAny = TakeoutAddressStore.list(cid).length > 0;
+  hintEl.textContent = hasAny
+    ? '该小区已有地址，保存后可在地址列表中切换默认地址。'
+    : '该小区首个地址将自动设为默认地址。';
 }
 
 function initAddressEditPage() {
@@ -178,7 +237,7 @@ function initAddressEditPage() {
     '<div class="address-field"><label class="address-field-label">楼栋/单元</label><select class="form-select" id="addr-building-unit"></select></div>' +
     '<div class="address-field"><label class="address-field-label">房间</label><select class="form-select" id="addr-room"></select></div>' +
     '</div>' +
-    '<label class="form-check" style="display:flex;align-items:center;gap:8px;margin-top:12px"><input type="checkbox" id="addr-default"' + (existing && existing.isDefault ? ' checked' : (!existing ? ' checked' : '')) + ' /> 设为默认地址</label>' +
+    (existing ? '' : '<p class="addr-default-hint" id="addr-default-hint"></p>') +
     '<input type="hidden" id="addr-id" value="' + (existing ? existing.id : '') + '" />' +
     '</div>' +
     '<div class="addr-tip-warn">后续机器人上门会给您电话通知，请使用时留意陌生电话！</div>' +
@@ -190,6 +249,7 @@ function initAddressEditPage() {
     if (!c) return;
     var roomSeed = existing && existing.communityId === cid ? existing : null;
     bindAddrEditSelectors(c, roomSeed);
+    updateAddrDefaultHint();
   }
 
   document.getElementById('addr-community').addEventListener('change', function () {
@@ -201,13 +261,15 @@ function initAddressEditPage() {
   document.getElementById('btn-save-addr').onclick = function () {
     var payload = collectAddrForm();
     if (!payload) {
-      alert('请选择小区');
+      if (typeof showTakeoutToast === 'function') showTakeoutToast('请选择小区');
+      else alert('请选择小区');
       return;
     }
     promptAddressSaveConfirm(payload, function () {
       var res = TakeoutAddressStore.save(payload);
       if (!res.ok) {
-        alert(res.message || '保存失败');
+        if (typeof showTakeoutToast === 'function') showTakeoutToast(res.message || '保存失败');
+        else alert(res.message || '保存失败');
         return;
       }
       location.href = 'takeout-address-list.html';
