@@ -1352,7 +1352,7 @@ app.post(
 
     // 5. 复用刷新按钮逻辑：withGitLock(syncGitUpdates)
     const after = payload.after || "";
-    logInfo("webhook_triggered_sync", { ref, after, repoUrl, eventHeader });
+    logInfo("webhook_triggered_sync", { ref, after, repoUrl });
 
     try {
       const result = await withGitLock(syncGitUpdates);
