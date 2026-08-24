@@ -2,6 +2,13 @@
 
 > 版本号为基于 git 提交记录整理的应用更新批次，后续可以按正式发布节奏调整。
 
+## v0.17.0 - 2026-08-24
+
+- Markdown 文档支持 PlantUML 图渲染：使用 ` ```plantuml `、` ```puml `、` ```uml ` 代码块即可，代码块会自动渲染成 SVG 图。
+- PlantUML 图使用 plantuml.com 公开服务渲染，浏览器会自然缓存（同样的代码 → 同样的 URL）。
+- PlantUML 渲染失败时会显示原文和提示，方便排查语法错误。
+- PlantUML 图自适应文档宽度（`max-width: 100%`）。
+
 ## v0.16.0 - 2026-08-24
 
 - 接入 Codeup webhook 推送自动同步：docs 仓库 main 分支收到 push 后自动 git pull，刷新页面即可看到最新内容，无需手动点刷新按钮。

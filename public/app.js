@@ -168,6 +168,7 @@ async function loadMarkdown(item, requestId) {
   bindCommentSelection(article);
 
   await renderMermaidDiagrams(article, requestId);
+  await renderPlantumlDiagrams(article, requestId);
 
   if (isCurrentPreview(requestId)) {
     await loadCommentsForActiveItem();
@@ -191,6 +192,50 @@ async function renderMermaidDiagrams(root, requestId) {
       diagram.textContent = source;
     }
   }
+}
+
+async function renderPlantumlDiagrams(root, requestId) {
+  const images = Array.from(root.querySelectorAll(".plantuml-img"));
+  for (const image of images) {
+    if (!isCurrentPreview(requestId)) {
+      return;
+    }
+
+    // 已缓存（complete=true）的情况：直接判断 naturalWidth
+    if (image.complete) {
+      if (image.naturalWidth === 0) {
+        replaceWithPlantumlFallback(image);
+      }
+      continue;
+    }
+
+    // 等加载完成（成功或失败都会触发其中一个）
+    const outcome = await new Promise((resolve) => {
+      image.addEventListener("load", () => resolve("load"), { once: true });
+      image.addEventListener("error", () => resolve("error"), { once: true });
+    });
+
+    if (!isCurrentPreview(requestId)) {
+      return;
+    }
+
+    if (outcome === "error" || image.naturalWidth === 0) {
+      replaceWithPlantumlFallback(image);
+    }
+  }
+}
+
+function replaceWithPlantumlFallback(image) {
+  const source = image.dataset.source || "";
+  const container = document.createElement("div");
+  container.className = "plantuml-fallback";
+  const heading = document.createElement("p");
+  heading.textContent = "⚠️ PlantUML 渲染失败，原始代码：";
+  const pre = document.createElement("pre");
+  pre.textContent = source;
+  container.appendChild(heading);
+  container.appendChild(pre);
+  image.replaceWith(container);
 }
 
 function createMarkdownToolbar(item) {

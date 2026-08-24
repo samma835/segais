@@ -7,6 +7,7 @@ const { spawn } = require("child_process");
 const { pathToFileURL } = require("url");
 const express = require("express");
 const MarkdownIt = require("markdown-it");
+const plantumlEncoder = require("plantuml-encoder");
 const { DatabaseSync } = require("node:sqlite");
 
 const app = express();
@@ -179,6 +180,16 @@ function renderMermaidBlock(source) {
   return `<pre class="mermaid">${md.utils.escapeHtml(normalizeMermaidSource(source))}</pre>`;
 }
 
+function renderPlantumlBlock(source) {
+  // 自动去掉 @startuml / @enduml 包裹
+  let code = source.trim();
+  code = code.replace(/^@startuml\s*/i, "").replace(/@enduml\s*$/i, "");
+  const encoded = plantumlEncoder.encode(code);
+  const url = `https://www.plantuml.com/plantuml/svg/${encoded}`;
+  // data-source 保存原始代码，前端失败时回显
+  return `<img class="plantuml-img" src="${url}" alt="PlantUML diagram" data-source="${md.utils.escapeHtml(code)}" loading="lazy">`;
+}
+
 md.core.ruler.after("inline", "mermaid_paragraph", (state) => {
   for (let index = 0; index < state.tokens.length; index += 1) {
     const inlineToken = state.tokens[index];
@@ -208,6 +219,10 @@ md.renderer.rules.fence = (tokens, index, options, env, self) => {
 
   if (language === "mermaid") {
     return renderMermaidBlock(token.content);
+  }
+
+  if (language === "plantuml" || language === "puml" || language === "uml") {
+    return renderPlantumlBlock(token.content);
   }
 
   return defaultFence(tokens, index, options, env, self);
@@ -586,6 +601,36 @@ function renderPdfHtml({ title, body, baseHref }) {
       .mermaid svg {
         max-width: 100%;
         height: auto;
+      }
+
+      .plantuml-img {
+        display: block;
+        max-width: 100%;
+        height: auto;
+        margin: 1em auto;
+      }
+
+      .plantuml-fallback {
+        border: 1px solid #f5c2c7;
+        background: #f8d7da;
+        padding: 1em;
+        border-radius: 4px;
+        margin: 1em 0;
+        color: #842029;
+        font-family: monospace;
+      }
+
+      .plantuml-fallback p {
+        margin: 0 0 0.5em 0;
+        font-weight: bold;
+      }
+
+      .plantuml-fallback pre {
+        background: rgba(255, 255, 255, 0.5);
+        padding: 0.5em;
+        overflow-x: auto;
+        margin: 0;
+        white-space: pre-wrap;
       }
     </style>
   </head>
