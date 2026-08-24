@@ -945,6 +945,7 @@ async function syncGitUpdates() {
 }
 
 async function refreshDocs() {
+  cancelRefreshStatusClear();
   refreshButton.disabled = true;
   refreshStatus.textContent = "检查更新中...";
 
@@ -959,11 +960,27 @@ async function refreshDocs() {
 
     await loadTree({ reloadPreview: true });
     refreshStatus.textContent = summarizeSyncResult(syncResult);
+    scheduleRefreshStatusClear(2000);
   } catch (error) {
     console.error("Refresh failed:", error);
     refreshStatus.textContent = `刷新失败：${error.message}`;
   } finally {
     refreshButton.disabled = false;
+  }
+}
+
+let refreshStatusClearTimer = null;
+function scheduleRefreshStatusClear(delay) {
+  cancelRefreshStatusClear();
+  refreshStatusClearTimer = window.setTimeout(() => {
+    refreshStatus.textContent = "";
+    refreshStatusClearTimer = null;
+  }, delay);
+}
+function cancelRefreshStatusClear() {
+  if (refreshStatusClearTimer !== null) {
+    clearTimeout(refreshStatusClearTimer);
+    refreshStatusClearTimer = null;
   }
 }
 
@@ -998,6 +1015,7 @@ async function restartService() {
     return;
   }
 
+  cancelRefreshStatusClear();
   restartButton.disabled = true;
   refreshStatus.textContent = "正在发起服务重启...";
 
