@@ -951,20 +951,46 @@ async function refreshDocs() {
   try {
     const syncResult = await syncGitUpdates();
 
-    if (syncResult.enabled && syncResult.updated) {
+    if (syncResult.enabled && (syncResult.updated || syncResult.cloned)) {
       refreshStatus.textContent = "已拉取更新，刷新目录中...";
     } else {
       refreshStatus.textContent = "刷新目录中...";
     }
 
     await loadTree({ reloadPreview: true });
-    refreshStatus.textContent = syncResult.enabled && syncResult.updated ? `已更新到 ${syncResult.head}` : "";
+    refreshStatus.textContent = summarizeSyncResult(syncResult);
   } catch (error) {
     console.error("Refresh failed:", error);
     refreshStatus.textContent = `刷新失败：${error.message}`;
   } finally {
     refreshButton.disabled = false;
   }
+}
+
+function summarizeSyncResult(result) {
+  if (!result || !result.enabled) {
+    return "";
+  }
+  const repos = Array.isArray(result.repos) ? result.repos : [];
+  if (repos.length === 0) {
+    return "";
+  }
+  const okRepos = repos.filter((repo) => repo && repo.ok);
+  const failedRepos = repos.filter((repo) => repo && !repo.ok);
+  const parts = [];
+  okRepos.forEach((repo) => {
+    if (repo.cloned) {
+      parts.push(`${repo.name} 已克隆到 ${repo.head || ""}`.trim());
+    } else if (repo.updated) {
+      parts.push(`${repo.name} 已更新到 ${repo.head || ""}`.trim());
+    } else {
+      parts.push(`${repo.name} 无更新（${repo.head || ""}）`.trim());
+    }
+  });
+  failedRepos.forEach((repo) => {
+    parts.push(`${repo.name} 同步失败：${repo.error || "未知错误"}`);
+  });
+  return parts.join("；");
 }
 
 async function restartService() {

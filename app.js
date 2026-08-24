@@ -767,19 +767,50 @@ async function renderMarkdownPdf({ body, relativePath, filePath }) {
   }
 }
 
-function getGitConfig() {
+function getGitRepos() {
   const config = readAuthConfig();
   const git = config.git || {};
 
   if (git.enabled !== true) {
-    return { enabled: false };
+    return { enabled: false, repos: [] };
   }
 
+  if (Array.isArray(git.repos) && git.repos.length > 0) {
+    return {
+      enabled: true,
+      repos: git.repos.map((raw, index) => normalizeRepoConfig(raw, index)),
+    };
+  }
+
+  // Backward-compatible single-repo shape.
   return {
     enabled: true,
-    repoPath: path.resolve(rootDir, git.repoPath || rootDir),
-    remote: String(git.remote || "origin"),
-    branch: String(git.branch || "main"),
+    repos: [
+      normalizeRepoConfig(
+        {
+          name: "app",
+          repoPath: git.repoPath || ".",
+          remote: git.remote,
+          branch: git.branch,
+          url: git.url,
+        },
+        0
+      ),
+    ],
+  };
+}
+
+function normalizeRepoConfig(raw, index) {
+  const repoPath = String(raw.repoPath || ".").replace(/^[/\\]+/, "");
+  const absolutePath = path.resolve(rootDir, repoPath);
+  const fallbackName = `repo${index + 1}`;
+  return {
+    name: String(raw.name || path.basename(repoPath) || fallbackName),
+    repoPath,
+    absolutePath,
+    remote: String(raw.remote || "origin"),
+    branch: String(raw.branch || "main"),
+    url: typeof raw.url === "string" && raw.url.trim() ? raw.url.trim() : null,
   };
 }
 
@@ -802,66 +833,211 @@ function shortCommit(commit) {
   return commit ? commit.slice(0, 12) : "";
 }
 
-async function syncGitUpdates() {
-  const git = getGitConfig();
-
-  if (!git.enabled) {
-    logInfo("git_sync_disabled");
-    return { enabled: false, updated: false };
+async function isGitRepository(absolutePath) {
+  try {
+    const stat = await fsp.stat(path.join(absolutePath, ".git"));
+    return stat.isDirectory() || stat.isFile();
+  } catch (error) {
+    return false;
   }
+}
 
-  logInfo("git_sync_start", { repoPath: git.repoPath, remote: git.remote, branch: git.branch });
-  await runGit(["fetch", git.remote, git.branch], git.repoPath);
-  const local = await runGit(["rev-parse", "HEAD"], git.repoPath);
-  const remote = await runGit(["rev-parse", `${git.remote}/${git.branch}`], git.repoPath);
-  const hasUpdates = local.stdout !== remote.stdout;
+async function cloneRepo(repo) {
+  try {
+    const parentDir = path.dirname(repo.absolutePath);
+    if (parentDir && parentDir !== rootDir) {
+      await fsp.mkdir(parentDir, { recursive: true });
+    }
 
-  if (!hasUpdates) {
-    logInfo("git_sync_no_updates", {
-      repoPath: git.repoPath,
-      remote: git.remote,
-      branch: git.branch,
-      local: shortCommit(local.stdout),
-      remoteHead: shortCommit(remote.stdout),
+    if (await isGitRepository(repo.absolutePath)) {
+      return { ok: true, alreadyCloned: true };
+    }
+
+    if (fs.existsSync(repo.absolutePath)) {
+      const entries = await fsp.readdir(repo.absolutePath);
+      if (entries.length > 0) {
+        return {
+          ok: false,
+          error: `目标目录 ${repo.repoPath} 已存在且非空，请检查后重试。`,
+        };
+      }
+    } else {
+      await fsp.mkdir(repo.absolutePath, { recursive: true });
+    }
+
+    logInfo("git_clone_start", {
+      name: repo.name,
+      url: repo.url,
+      dest: repo.repoPath,
     });
+    await runGit(["clone", "--depth=1", repo.url, "."], repo.absolutePath);
+    logInfo("git_clone_success", {
+      name: repo.name,
+      url: repo.url,
+      dest: repo.repoPath,
+    });
+    return { ok: true, alreadyCloned: false };
+  } catch (error) {
+    logError("git_clone_failed", {
+      name: repo.name,
+      url: repo.url,
+      error: error.message,
+    });
+    return { ok: false, error: error.message };
+  }
+}
 
-    return {
-      enabled: true,
-      updated: false,
-      remote: git.remote,
-      branch: git.branch,
-      local: shortCommit(local.stdout),
-      remoteHead: shortCommit(remote.stdout),
-    };
+async function syncRepo(repo, { allowClone = true } = {}) {
+  const result = {
+    name: repo.name,
+    ok: false,
+    updated: false,
+    cloned: false,
+    remote: repo.remote,
+    branch: repo.branch,
+    local: null,
+    remoteHead: null,
+    head: null,
+    error: null,
+  };
+
+  try {
+    if (!(await isGitRepository(repo.absolutePath))) {
+      if (!allowClone) {
+        result.error = "本地仓库尚未初始化。";
+        return result;
+      }
+      if (!repo.url) {
+        result.error = "本地仓库尚未初始化，且未配置克隆地址。";
+        return result;
+      }
+      const cloned = await cloneRepo(repo);
+      if (!cloned.ok) {
+        result.error = cloned.error;
+        return result;
+      }
+      result.cloned = true;
+    }
+
+    logInfo("git_repo_sync_start", {
+      name: repo.name,
+      repoPath: repo.repoPath,
+      remote: repo.remote,
+      branch: repo.branch,
+    });
+    await runGit(["fetch", repo.remote, repo.branch], repo.absolutePath);
+    const local = await runGit(["rev-parse", "HEAD"], repo.absolutePath);
+    const remote = await runGit(
+      ["rev-parse", `${repo.remote}/${repo.branch}`],
+      repo.absolutePath
+    );
+    result.local = shortCommit(local.stdout);
+    result.remoteHead = shortCommit(remote.stdout);
+
+    if (local.stdout !== remote.stdout) {
+      logInfo("git_repo_pull_start", {
+        name: repo.name,
+        local: result.local,
+        remoteHead: result.remoteHead,
+      });
+      await runGit(
+        ["pull", "--ff-only", repo.remote, repo.branch],
+        repo.absolutePath
+      );
+      const head = await runGit(["rev-parse", "HEAD"], repo.absolutePath);
+      result.head = shortCommit(head.stdout);
+      result.updated = true;
+      logInfo("git_repo_pull_success", {
+        name: repo.name,
+        head: result.head,
+      });
+    } else {
+      result.head = result.local;
+      logInfo("git_repo_no_updates", {
+        name: repo.name,
+        head: result.head,
+      });
+    }
+
+    result.ok = true;
+    return result;
+  } catch (error) {
+    logError("git_repo_sync_failed", {
+      name: repo.name,
+      repoPath: repo.repoPath,
+      error: error.message,
+    });
+    result.error = error.message;
+    return result;
+  }
+}
+
+async function syncGitUpdates({ allowClone = true } = {}) {
+  const { enabled, repos } = getGitRepos();
+
+  if (!enabled || repos.length === 0) {
+    logInfo("git_sync_disabled");
+    return { enabled: false, updated: false, partial: false, cloned: false, repos: [] };
   }
 
-  logInfo("git_sync_pull_start", {
-    repoPath: git.repoPath,
-    remote: git.remote,
-    branch: git.branch,
-    local: shortCommit(local.stdout),
-    remoteHead: shortCommit(remote.stdout),
-  });
+  logInfo("git_sync_start", { repoCount: repos.length });
 
-  await runGit(["pull", "--ff-only", git.remote, git.branch], git.repoPath);
-  const head = await runGit(["rev-parse", "HEAD"], git.repoPath);
+  const repoResults = [];
+  for (const repo of repos) {
+    const result = await syncRepo(repo, { allowClone });
+    repoResults.push(result);
+  }
 
-  logInfo("git_sync_pull_success", {
-    repoPath: git.repoPath,
-    remote: git.remote,
-    branch: git.branch,
-    head: shortCommit(head.stdout),
+  const updated = repoResults.some((r) => r.updated);
+  const cloned = repoResults.some((r) => r.cloned);
+  const partial = repoResults.some((r) => !r.ok);
+
+  logInfo("git_sync_complete", {
+    repoCount: repoResults.length,
+    updated,
+    cloned,
+    partial,
   });
 
   return {
     enabled: true,
-    updated: true,
-    remote: git.remote,
-    branch: git.branch,
-    local: shortCommit(local.stdout),
-    remoteHead: shortCommit(remote.stdout),
-    head: shortCommit(head.stdout),
+    updated,
+    cloned,
+    partial,
+    repos: repoResults,
   };
+}
+
+async function bootstrapGitRepos() {
+  const { enabled, repos } = getGitRepos();
+  if (!enabled || repos.length === 0) {
+    return;
+  }
+
+  for (const repo of repos) {
+    if (await isGitRepository(repo.absolutePath)) {
+      continue;
+    }
+    if (!repo.url) {
+      logWarn("git_repo_missing_no_url", {
+        name: repo.name,
+        repoPath: repo.repoPath,
+      });
+      continue;
+    }
+    logInfo("git_bootstrap_clone_start", {
+      name: repo.name,
+      url: repo.url,
+      dest: repo.repoPath,
+    });
+    const cloned = await cloneRepo(repo);
+    if (!cloned.ok) {
+      logError("git_bootstrap_clone_failed", {
+        name: repo.name,
+        error: cloned.error,
+      });
+    }
+  }
 }
 
 function scheduleServiceRestart(user) {
@@ -1428,6 +1604,9 @@ ensureContentDirs()
   .then(() => {
     app.listen(port, () => {
       console.log(`Docs preview service listening at http://localhost:${port}`);
+      withGitLock(bootstrapGitRepos).catch((error) => {
+        logError("git_bootstrap_failed", { error: error.message });
+      });
     });
   })
   .catch((error) => {
