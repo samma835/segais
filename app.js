@@ -1322,35 +1322,60 @@ app.post(
       return;
     }
 
-    // 2. 只处理 Push Hook
-    const event = req.get("Codeup-Event") || "";
-    if (event !== "Push Hook") {
-      logInfo("webhook_skipped_event", { event });
-      res.json({ ok: true, skipped: "non-push event", event });
-      return;
-    }
-
-    // 3. 解析 payload
+    // 2. 解析 payload
     const payload = req.body || {};
     const repoUrl =
       (payload.repository && (payload.repository.git_ssh_url || payload.repository.url)) || "";
     const ref = payload.ref;
 
+    // 3. 只处理 docs 仓库 + main 分支（这一步先做，能在事件不确定时直接拒掉非目标仓库的流量）
     if (repoUrl !== WEBHOOK_TARGET_REPO_URL) {
-      logInfo("webhook_skipped_repo", { repoUrl });
+      logInfo("webhook_skipped_repo", { repoUrl, ref });
       res.json({ ok: true, skipped: "not target repo", repoUrl });
       return;
     }
 
     if (ref !== WEBHOOK_TARGET_BRANCH) {
-      logInfo("webhook_skipped_ref", { ref });
+      logInfo("webhook_skipped_ref", { repoUrl, ref });
       res.json({ ok: true, skipped: "not target branch", ref });
       return;
     }
 
-    // 4. 复用刷新按钮逻辑：withGitLock(syncGitUpdates)
+    // 4. 只处理 push 类事件：兼容多种 header 名 + payload 内的 object_kind
+    const eventHeader =
+      req.get("Codeup-Event") ||
+      req.get("X-Codeup-Event") ||
+      req.get("X-Codeup-Event-Type") ||
+      req.get("X-Gitlab-Event") ||
+      "";
+    const objectKind = payload.object_kind || "";
+
+    const isPushEvent =
+      eventHeader === "Push Hook" ||
+      eventHeader === "push" ||
+      eventHeader === "Push Hook".toLowerCase() ||
+      objectKind === "push";
+
+    if (!isPushEvent) {
+      // 一次性诊断：dump 所有 header 和 payload 关键字段，方便确认实际格式
+      logWarn("webhook_skipped_event", {
+        eventHeader,
+        objectKind,
+        allHeaders: req.headers,
+        payloadKeys: Object.keys(payload),
+      });
+      res.json({
+        ok: true,
+        skipped: "not push event",
+        eventHeader,
+        objectKind,
+      });
+      return;
+    }
+
+    // 5. 复用刷新按钮逻辑：withGitLock(syncGitUpdates)
     const after = payload.after || "";
-    logInfo("webhook_triggered_sync", { ref, after, repoUrl });
+    logInfo("webhook_triggered_sync", { ref, after, repoUrl, eventHeader });
 
     try {
       const result = await withGitLock(syncGitUpdates);
