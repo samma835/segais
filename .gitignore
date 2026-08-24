@@ -3,3 +3,4 @@ config/auth.local.json
 data/
 .DS_Store
 *.log
+docs/
