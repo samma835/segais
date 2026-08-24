@@ -2,6 +2,12 @@
 
 > 版本号为基于 git 提交记录整理的应用更新批次，后续可以按正式发布节奏调整。
 
+## v0.16.0 - 2026-08-24
+
+- 接入 Codeup webhook 推送自动同步：docs 仓库 main 分支收到 push 后自动 git pull，刷新页面即可看到最新内容，无需手动点刷新按钮。
+- webhook 接口 `/api/webhook/codeup` 通过 `X-Codeup-Token` 鉴权，仅接受 docs 仓库 main 分支的 push 事件。
+- webhook 复用站内 Git 同步逻辑（`withGitLock(syncGitUpdates)`），与页面"刷新"按钮走同一条路径。
+
 ## v0.15.0 - 2026-08-21
 
 - Markdown 评论支持在正文中高亮被评论文本，点击高亮可原地查看评论内容。
