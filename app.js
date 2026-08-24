@@ -771,10 +771,13 @@ function getGitRepos() {
   const config = readAuthConfig();
   const git = config.git || {};
 
-  if (git.enabled !== true) {
+  // Explicit opt-out always wins.
+  if (git.enabled === false) {
     return { enabled: false, repos: [] };
   }
 
+  // New shape: a non-empty repos array implies enabled, regardless of the
+  // git.enabled flag (which the operator may have omitted on purpose).
   if (Array.isArray(git.repos) && git.repos.length > 0) {
     return {
       enabled: true,
@@ -782,22 +785,26 @@ function getGitRepos() {
     };
   }
 
-  // Backward-compatible single-repo shape.
-  return {
-    enabled: true,
-    repos: [
-      normalizeRepoConfig(
-        {
-          name: "app",
-          repoPath: git.repoPath || ".",
-          remote: git.remote,
-          branch: git.branch,
-          url: git.url,
-        },
-        0
-      ),
-    ],
-  };
+  // Legacy single-repo shape requires the operator to opt in via enabled: true.
+  if (git.enabled === true) {
+    return {
+      enabled: true,
+      repos: [
+        normalizeRepoConfig(
+          {
+            name: "app",
+            repoPath: git.repoPath || ".",
+            remote: git.remote,
+            branch: git.branch,
+            url: git.url,
+          },
+          0
+        ),
+      ],
+    };
+  }
+
+  return { enabled: false, repos: [] };
 }
 
 function normalizeRepoConfig(raw, index) {
@@ -976,7 +983,16 @@ async function syncGitUpdates({ allowClone = true } = {}) {
   const { enabled, repos } = getGitRepos();
 
   if (!enabled || repos.length === 0) {
-    logInfo("git_sync_disabled");
+    let hasGitConfig = false;
+    try {
+      hasGitConfig = Boolean(readAuthConfig().git);
+    } catch (error) {
+      // Config missing/invalid; log the underlying reason separately via requireAuth.
+    }
+    logWarn("git_sync_disabled", {
+      hasGitConfig,
+      reposCount: repos.length,
+    });
     return { enabled: false, updated: false, partial: false, cloned: false, repos: [] };
   }
 
