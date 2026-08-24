@@ -899,7 +899,7 @@ button {
 .comment-navigator {
   position: fixed;
   z-index: 18;
-  top: 14px;
+  top: 62px;
   right: 22px;
   display: inline-flex;
   align-items: center;
