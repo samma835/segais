@@ -1292,6 +1292,80 @@ app.post("/logout", (req, res) => {
   res.redirect("/login");
 });
 
+// ============================================================
+// Codeup webhook：docs 仓库 push 后自动 sync（复用刷新按钮逻辑）
+// ============================================================
+// 注意：阿里云 Codeup 使用明文 token（X-Codeup-Token），不是 HMAC。
+// 安全建议：配合 HTTPS + 出口 IP 白名单（47.98.116.130 / 47.111.186.29）
+const WEBHOOK_SECRET_TOKEN =
+  process.env.CODEUP_WEBHOOK_TOKEN ||
+  "661361da4a3039814333987a561450935d766449f2c680be22bda05a1155fedc";
+const WEBHOOK_TARGET_REPO_URL = "git@codeup.aliyun.com:693625109add35de197c194a/flow/docs.git";
+const WEBHOOK_TARGET_BRANCH = "refs/heads/main";
+
+function safeTokenEqual(provided, expected) {
+  if (typeof provided !== "string" || provided.length === 0) return false;
+  const a = Buffer.from(provided);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
+app.post(
+  "/api/webhook/codeup",
+  asyncHandler(async (req, res) => {
+    // 1. 验证 token
+    const token = req.get("X-Codeup-Token") || "";
+    if (!safeTokenEqual(token, WEBHOOK_SECRET_TOKEN)) {
+      logWarn("webhook_invalid_token", { ip: req.ip });
+      res.status(401).json({ error: "invalid token" });
+      return;
+    }
+
+    // 2. 只处理 Push Hook
+    const event = req.get("Codeup-Event") || "";
+    if (event !== "Push Hook") {
+      logInfo("webhook_skipped_event", { event });
+      res.json({ ok: true, skipped: "non-push event", event });
+      return;
+    }
+
+    // 3. 解析 payload
+    const payload = req.body || {};
+    const repoUrl =
+      (payload.repository && (payload.repository.git_ssh_url || payload.repository.url)) || "";
+    const ref = payload.ref;
+
+    if (repoUrl !== WEBHOOK_TARGET_REPO_URL) {
+      logInfo("webhook_skipped_repo", { repoUrl });
+      res.json({ ok: true, skipped: "not target repo", repoUrl });
+      return;
+    }
+
+    if (ref !== WEBHOOK_TARGET_BRANCH) {
+      logInfo("webhook_skipped_ref", { ref });
+      res.json({ ok: true, skipped: "not target branch", ref });
+      return;
+    }
+
+    // 4. 复用刷新按钮逻辑：withGitLock(syncGitUpdates)
+    const after = payload.after || "";
+    logInfo("webhook_triggered_sync", { ref, after, repoUrl });
+
+    try {
+      const result = await withGitLock(syncGitUpdates);
+      logInfo("webhook_sync_done", {
+        updated: result.updated,
+        reposCount: (result.repos || []).length,
+      });
+      res.json({ ok: true, triggered: true, sync: result });
+    } catch (error) {
+      logError("webhook_sync_failed", { error: error.message });
+      res.status(500).json({ ok: false, error: error.message });
+    }
+  })
+);
+
 app.use(requireAuth);
 
 app.use(
