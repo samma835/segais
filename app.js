@@ -1341,35 +1341,12 @@ app.post(
       return;
     }
 
-    // 4. 只处理 push 类事件：兼容多种 header 名 + payload 内的 object_kind
-    const eventHeader =
-      req.get("Codeup-Event") ||
-      req.get("X-Codeup-Event") ||
-      req.get("X-Codeup-Event-Type") ||
-      req.get("X-Gitlab-Event") ||
-      "";
+    // 4. 只处理 push 类事件：Codeup 不发 event header，靠 payload 内的 object_kind 判定
     const objectKind = payload.object_kind || "";
 
-    const isPushEvent =
-      eventHeader === "Push Hook" ||
-      eventHeader === "push" ||
-      eventHeader === "Push Hook".toLowerCase() ||
-      objectKind === "push";
-
-    if (!isPushEvent) {
-      // 一次性诊断：dump 所有 header 和 payload 关键字段，方便确认实际格式
-      logWarn("webhook_skipped_event", {
-        eventHeader,
-        objectKind,
-        allHeaders: req.headers,
-        payloadKeys: Object.keys(payload),
-      });
-      res.json({
-        ok: true,
-        skipped: "not push event",
-        eventHeader,
-        objectKind,
-      });
+    if (objectKind !== "push") {
+      logInfo("webhook_skipped_event", { objectKind });
+      res.json({ ok: true, skipped: "not push event", objectKind });
       return;
     }
 
