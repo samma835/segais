@@ -33,7 +33,7 @@ function setPreview(content) {
   previewElement.replaceChildren(content);
 }
 
-function showEmptyState(message = "选择左侧文档开始预览", detail = "支持 docs 下的 Markdown 文档。") {
+function showEmptyState(message = "选择左侧文档开始预览", detail = "支持 docs 下的 Markdown、HTML、Excel 文件。") {
   const container = document.createElement("div");
   container.className = "empty-state";
 
@@ -556,6 +556,10 @@ function getDocumentFormat(filePath) {
     return "html";
   }
 
+  if (cleanPath.endsWith(".xlsx")) {
+    return "xlsx";
+  }
+
   return null;
 }
 
@@ -814,6 +818,222 @@ function loadHtml(item, requestId) {
   clearCommentsPanel();
 }
 
+async function loadXlsx(item, requestId) {
+  if (!isCurrentPreview(requestId)) {
+    return;
+  }
+
+  if (!window.XLSX) {
+    throw new Error("Excel 解析库未加载，请刷新页面重试。");
+  }
+
+  const url = `/preview/docs/${encodePreviewPath(item.path)}`;
+  const response = await fetch(url, { headers: { Accept: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" } });
+  if (!response.ok) {
+    throw new Error(`Excel 文件加载失败（HTTP ${response.status}）`);
+  }
+
+  const buffer = await response.arrayBuffer();
+  if (!isCurrentPreview(requestId)) {
+    return;
+  }
+
+  let workbook;
+  try {
+    workbook = window.XLSX.read(buffer, { type: "array", cellDates: true });
+  } catch (error) {
+    console.error("XLSX parse failed:", error);
+    throw new Error(`Excel 解析失败：${error.message || error}`);
+  }
+
+  if (!isCurrentPreview(requestId)) {
+    return;
+  }
+
+  const container = document.createElement("article");
+  container.className = "xlsx-preview";
+  container.appendChild(createXlsxToolbar(item));
+  container.appendChild(renderXlsxWorkbook(workbook));
+
+  setPreview(container);
+  clearCommentsPanel();
+}
+
+function createXlsxToolbar(item) {
+  const toolbar = document.createElement("div");
+  toolbar.className = "xlsx-toolbar";
+
+  const downloadLink = document.createElement("a");
+  downloadLink.className = "xlsx-download-link";
+  downloadLink.textContent = "下载原始 .xlsx";
+  downloadLink.href = `/preview/docs/${encodePreviewPath(item.path)}`;
+  downloadLink.download = item.name;
+  downloadLink.setAttribute("role", "button");
+
+  toolbar.append(downloadLink);
+  return toolbar;
+}
+
+function renderXlsxWorkbook(workbook) {
+  const wrapper = document.createElement("div");
+  wrapper.className = "xlsx-workbook";
+
+  const sheetNames = Array.isArray(workbook.SheetNames) ? workbook.SheetNames : [];
+  if (sheetNames.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "xlsx-empty";
+    empty.textContent = "这个 Excel 文件没有任何工作表。";
+    wrapper.appendChild(empty);
+    return wrapper;
+  }
+
+  if (sheetNames.length > 1) {
+    const tabs = document.createElement("div");
+    tabs.className = "xlsx-sheet-tabs";
+    tabs.setAttribute("role", "tablist");
+
+    const panels = document.createElement("div");
+    panels.className = "xlsx-sheet-panels";
+
+    sheetNames.forEach((sheetName, index) => {
+      const tabId = `xlsx-sheet-${index}`;
+      const tab = document.createElement("button");
+      tab.type = "button";
+      tab.className = "xlsx-sheet-tab";
+      tab.setAttribute("role", "tab");
+      tab.id = `${tabId}-tab`;
+      tab.setAttribute("aria-controls", tabId);
+      tab.setAttribute("aria-selected", "false");
+      tab.tabIndex = index === 0 ? 0 : -1;
+      tab.textContent = sheetName || `Sheet${index + 1}`;
+      tab.addEventListener("click", () => activateSheetTab(tabs, panels, index));
+
+      tabs.appendChild(tab);
+
+      const panel = document.createElement("section");
+      panel.className = "xlsx-sheet-panel";
+      panel.id = tabId;
+      panel.setAttribute("role", "tabpanel");
+      panel.setAttribute("aria-labelledby", `${tabId}-tab`);
+      panel.hidden = index !== 0;
+      panel.appendChild(renderXlsxSheet(workbook.Sheets[sheetName]));
+
+      panels.appendChild(panel);
+    });
+
+    wrapper.append(tabs, panels);
+  } else {
+    const panel = document.createElement("section");
+    panel.className = "xlsx-sheet-panel";
+    panel.appendChild(renderXlsxSheet(workbook.Sheets[sheetNames[0]]));
+    wrapper.appendChild(panel);
+  }
+
+  return wrapper;
+}
+
+function activateSheetTab(tabsContainer, panelsContainer, activeIndex) {
+  const tabs = Array.from(tabsContainer.children);
+  const panels = Array.from(panelsContainer.children);
+
+  tabs.forEach((tab, index) => {
+    const isActive = index === activeIndex;
+    tab.classList.toggle("is-active", isActive);
+    tab.setAttribute("aria-selected", isActive ? "true" : "false");
+    tab.tabIndex = isActive ? 0 : -1;
+  });
+
+  panels.forEach((panel, index) => {
+    panel.hidden = index !== activeIndex;
+  });
+}
+
+function renderXlsxSheet(sheet) {
+  const wrap = document.createElement("div");
+  wrap.className = "xlsx-sheet";
+
+  if (!sheet) {
+    const empty = document.createElement("p");
+    empty.className = "xlsx-empty";
+    empty.textContent = "这个工作表为空。";
+    wrap.appendChild(empty);
+    return wrap;
+  }
+
+  let rows;
+  try {
+    rows = window.XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "", blankrows: false, raw: false });
+  } catch (error) {
+    console.error("sheet_to_json failed:", error);
+    const empty = document.createElement("p");
+    empty.className = "xlsx-empty";
+    empty.textContent = `工作表解析失败：${error.message || error}`;
+    wrap.appendChild(empty);
+    return wrap;
+  }
+
+  if (!rows || rows.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "xlsx-empty";
+    empty.textContent = "这个工作表为空。";
+    wrap.appendChild(empty);
+    return wrap;
+  }
+
+  const tableWrap = document.createElement("div");
+  tableWrap.className = "xlsx-table-wrap";
+
+  const table = document.createElement("table");
+  table.className = "xlsx-table";
+
+  const thead = document.createElement("thead");
+  const headerRow = document.createElement("tr");
+  rows[0].forEach((cell) => {
+    const th = document.createElement("th");
+    th.textContent = formatXlsxCell(cell);
+    headerRow.appendChild(th);
+  });
+  thead.appendChild(headerRow);
+  table.appendChild(thead);
+
+  const tbody = document.createElement("tbody");
+  for (let rowIndex = 1; rowIndex < rows.length; rowIndex += 1) {
+    const tr = document.createElement("tr");
+    (rows[rowIndex] || []).forEach((cell) => {
+      const td = document.createElement("td");
+      td.textContent = formatXlsxCell(cell);
+      tr.appendChild(td);
+    });
+    tbody.appendChild(tr);
+  }
+  table.appendChild(tbody);
+
+  tableWrap.appendChild(table);
+  wrap.appendChild(tableWrap);
+  return wrap;
+}
+
+function formatXlsxCell(value) {
+  if (value === null || value === undefined) {
+    return "";
+  }
+  if (value instanceof Date) {
+    if (Number.isNaN(value.getTime())) {
+      return "";
+    }
+    const pad = (n) => String(n).padStart(2, "0");
+    return `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())} ${pad(value.getHours())}:${pad(value.getMinutes())}`;
+  }
+  if (typeof value === "object") {
+    try {
+      return JSON.stringify(value);
+    } catch (error) {
+      return String(value);
+    }
+  }
+  return String(value);
+}
+
 async function openItem(item, { updateUrl = true } = {}) {
   if (item.type !== "file") {
     return;
@@ -832,6 +1052,8 @@ async function openItem(item, { updateUrl = true } = {}) {
   try {
     if (item.format === "html") {
       loadHtml(item, requestId);
+    } else if (item.format === "xlsx") {
+      await loadXlsx(item, requestId);
     } else {
       await loadMarkdown(item, requestId);
     }

@@ -18,6 +18,7 @@ const rootDir = __dirname;
 const docsRoot = path.join(rootDir, "docs");
 const publicRoot = path.join(rootDir, "public");
 const mermaidRoot = path.join(rootDir, "node_modules", "mermaid", "dist");
+const xlsxRoot = path.join(rootDir, "node_modules", "xlsx", "dist");
 const changelogPath = path.join(rootDir, "CHANGELOG.md");
 const authConfigPath = process.env.DOCS_AUTH_CONFIG || path.join(rootDir, "config", "auth.local.json");
 const dataDir = path.join(rootDir, "data");
@@ -252,7 +253,10 @@ function toPosixPath(filePath) {
 }
 
 function isSupportedFile(kind, filename) {
-  return kind === "docs" && (isMarkdownFile(filename) || isHtmlFile(filename));
+  if (kind !== "docs") {
+    return false;
+  }
+  return isMarkdownFile(filename) || isHtmlFile(filename) || isXlsxFile(filename);
 }
 
 function isMarkdownFile(filename) {
@@ -263,6 +267,21 @@ function isMarkdownFile(filename) {
 function isHtmlFile(filename) {
   const ext = path.extname(filename).toLowerCase();
   return ext === ".html" || ext === ".htm";
+}
+
+function isXlsxFile(filename) {
+  const ext = path.extname(filename).toLowerCase();
+  return ext === ".xlsx";
+}
+
+function getFileFormat(filename) {
+  if (isHtmlFile(filename)) {
+    return "html";
+  }
+  if (isXlsxFile(filename)) {
+    return "xlsx";
+  }
+  return "markdown";
 }
 
 async function scanDirectory(baseDir, kind, relativePath = "") {
@@ -296,7 +315,7 @@ async function scanDirectory(baseDir, kind, relativePath = "") {
         name: entry.name,
         type: "file",
         kind,
-        format: isHtmlFile(entry.name) ? "html" : "markdown",
+        format: getFileFormat(entry.name),
         path: childRelativePath,
       });
     }
@@ -1296,6 +1315,7 @@ app.use(express.urlencoded({ extended: false }));
 app.use(requestLogger);
 app.use("/assets", express.static(publicRoot, { index: false }));
 app.use("/vendor/mermaid", express.static(mermaidRoot, { index: false }));
+app.use("/vendor/xlsx", express.static(xlsxRoot, { index: false }));
 
 app.get("/favicon.ico", (req, res) => {
   res.sendFile(path.join(publicRoot, "favicon.ico"));

@@ -17,6 +17,7 @@
     "express": "^4.19.2",
     "markdown-it": "^14.1.0",
     "mermaid": "^10.9.6",
-    "plantuml-encoder": "^1.4.0"
+    "plantuml-encoder": "^1.4.0",
+    "xlsx": "^0.18.5"
   }
 }
