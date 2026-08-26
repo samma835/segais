@@ -840,7 +840,7 @@ async function loadXlsx(item, requestId) {
 
   let workbook;
   try {
-    workbook = window.XLSX.read(buffer, { type: "array", cellDates: true });
+    workbook = window.XLSX.read(buffer, { type: "array", cellDates: true, cellNF: true, cellStyles: true });
   } catch (error) {
     console.error("XLSX parse failed:", error);
     throw new Error(`Excel 解析失败：${error.message || error}`);
@@ -960,11 +960,12 @@ function renderXlsxSheet(sheet) {
     return wrap;
   }
 
-  let rows;
+  const ref = sheet["!ref"];
+  let range;
   try {
-    rows = window.XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "", blankrows: false, raw: false });
+    range = window.XLSX.utils.decode_range(ref || "A1");
   } catch (error) {
-    console.error("sheet_to_json failed:", error);
+    console.error("decode_range failed:", error);
     const empty = document.createElement("p");
     empty.className = "xlsx-empty";
     empty.textContent = `工作表解析失败：${error.message || error}`;
@@ -972,7 +973,32 @@ function renderXlsxSheet(sheet) {
     return wrap;
   }
 
-  if (!rows || rows.length === 0) {
+  if (!ref || !Number.isInteger(range.s.r) || !Number.isInteger(range.e.r)) {
+    const empty = document.createElement("p");
+    empty.className = "xlsx-empty";
+    empty.textContent = "这个工作表为空。";
+    wrap.appendChild(empty);
+    return wrap;
+  }
+
+  const rows = [];
+  for (let rowIndex = range.s.r; rowIndex <= range.e.r; rowIndex += 1) {
+    const row = [];
+    let hasValue = false;
+    for (let colIndex = range.s.c; colIndex <= range.e.c; colIndex += 1) {
+      const address = window.XLSX.utils.encode_cell({ r: rowIndex, c: colIndex });
+      const cell = sheet[address];
+      row.push(cell || null);
+      if (cell && cell.v !== undefined && cell.v !== null && cell.v !== "") {
+        hasValue = true;
+      }
+    }
+    if (rowIndex === range.s.r || hasValue) {
+      rows.push(row);
+    }
+  }
+
+  if (rows.length === 0 || rows.every((row) => row.every((cell) => !cell))) {
     const empty = document.createElement("p");
     empty.className = "xlsx-empty";
     empty.textContent = "这个工作表为空。";
@@ -990,6 +1016,7 @@ function renderXlsxSheet(sheet) {
   const headerRow = document.createElement("tr");
   rows[0].forEach((cell) => {
     const th = document.createElement("th");
+    applyXlsxCellStyle(th, cell);
     th.textContent = formatXlsxCell(cell);
     headerRow.appendChild(th);
   });
@@ -999,8 +1026,9 @@ function renderXlsxSheet(sheet) {
   const tbody = document.createElement("tbody");
   for (let rowIndex = 1; rowIndex < rows.length; rowIndex += 1) {
     const tr = document.createElement("tr");
-    (rows[rowIndex] || []).forEach((cell) => {
+    rows[rowIndex].forEach((cell) => {
       const td = document.createElement("td");
+      applyXlsxCellStyle(td, cell);
       td.textContent = formatXlsxCell(cell);
       tr.appendChild(td);
     });
@@ -1013,10 +1041,98 @@ function renderXlsxSheet(sheet) {
   return wrap;
 }
 
-function formatXlsxCell(value) {
-  if (value === null || value === undefined) {
+function applyXlsxCellStyle(element, cell) {
+  const style = buildXlsxCellStyle(cell);
+  if (style) {
+    element.setAttribute("style", style);
+  }
+}
+
+function buildXlsxCellStyle(cell) {
+  if (!cell || !cell.s) {
+    return null;
+  }
+
+  const declarations = [];
+
+  const fillColor = normalizeXlsxColor(cell.s.fgColor);
+  if (fillColor) {
+    declarations.push(`background-color:${fillColor}`);
+  }
+
+  const fontColor = normalizeXlsxColor(cell.s.color);
+  if (fontColor) {
+    declarations.push(`color:${fontColor}`);
+  }
+
+  const font = cell.s.font || {};
+  if (font.bold) {
+    declarations.push("font-weight:700");
+  }
+  if (font.italic) {
+    declarations.push("font-style:italic");
+  }
+  if (font.underline) {
+    declarations.push("text-decoration:underline");
+  }
+  if (font.strike) {
+    declarations.push("text-decoration:line-through");
+  }
+  if (Number.isFinite(font.sz) && font.sz > 0) {
+    declarations.push(`font-size:${font.sz}pt`);
+  }
+
+  const alignment = cell.s.alignment || {};
+  if (alignment.horizontal === "left" || alignment.horizontal === "center" || alignment.horizontal === "right") {
+    declarations.push(`text-align:${alignment.horizontal}`);
+  }
+  if (alignment.vertical === "top" || alignment.vertical === "middle" || alignment.vertical === "bottom") {
+    declarations.push(`vertical-align:${alignment.vertical}`);
+  }
+  if (alignment.wrapText) {
+    declarations.push("white-space:pre-wrap");
+  }
+
+  return declarations.length > 0 ? declarations.join(";") : null;
+}
+
+function normalizeXlsxColor(color) {
+  if (!color || typeof color !== "object") {
+    return null;
+  }
+
+  const raw = color.rgb;
+  if (typeof raw === "string") {
+    const trimmed = raw.replace(/^#/, "");
+    if (/^[0-9a-fA-F]{8}$/.test(trimmed)) {
+      return `#${trimmed.slice(2)}`;
+    }
+    if (/^[0-9a-fA-F]{6}$/.test(trimmed)) {
+      return `#${trimmed}`;
+    }
+  }
+
+  if (typeof raw === "string" && /^#?[0-9a-fA-F]{6}$/.test(raw)) {
+    return `#${raw.replace(/^#/, "")}`;
+  }
+
+  return null;
+}
+
+function formatXlsxCell(cell) {
+  if (!cell) {
     return "";
   }
+
+  if (cell.w !== undefined && cell.w !== null && cell.w !== "") {
+    return String(cell.w);
+  }
+
+  const value = cell.v;
+  if (value === null || value === undefined || value === "") {
+    return "";
+  }
+
   if (value instanceof Date) {
     if (Number.isNaN(value.getTime())) {
       return "";
@@ -1024,6 +1140,7 @@ function formatXlsxCell(value) {
     const pad = (n) => String(n).padStart(2, "0");
     return `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())} ${pad(value.getHours())}:${pad(value.getMinutes())}`;
   }
+
   if (typeof value === "object") {
     try {
       return JSON.stringify(value);
@@ -1031,6 +1148,7 @@ function formatXlsxCell(value) {
       return String(value);
     }
   }
+
   return String(value);
 }
 
