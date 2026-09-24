@@ -1684,6 +1684,26 @@ function isCommentTextNodeAllowed(node) {
   return !parent.closest(".markdown-toolbar, button, textarea, script, style, svg");
 }
 
+const COMMENT_BLOCK_TAGS = new Set([
+  "p", "li", "td", "th", "h1", "h2", "h3", "h4", "h5", "h6",
+  "blockquote", "pre", "div", "section", "article", "header", "footer",
+  "details", "summary", "figcaption", "figure",
+]);
+
+function getCommentBlockAncestor(node) {
+  let current = node;
+  while (current) {
+    if (current.nodeType === Node.ELEMENT_NODE) {
+      const tag = current.tagName ? current.tagName.toLowerCase() : "";
+      if (COMMENT_BLOCK_TAGS.has(tag)) {
+        return current;
+      }
+    }
+    current = current.parentElement;
+  }
+  return null;
+}
+
 function buildCommentTextIndex(root) {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
     acceptNode(node) {
@@ -1693,8 +1713,16 @@ function buildCommentTextIndex(root) {
   const pieces = [];
   let rawText = "";
   let node = walker.nextNode();
+  let lastBlockAncestor = null;
 
   while (node) {
+    // 跨块元素（表格单元格、列表项、段落等）的边界补一个空白，
+    // 否则 selection.toString() 在跨块选区里会带空白字符，但 DOM 中相邻文本节点之间没有空白。
+    const blockAncestor = getCommentBlockAncestor(node.parentNode);
+    if (lastBlockAncestor && blockAncestor && blockAncestor !== lastBlockAncestor) {
+      rawText += " ";
+    }
+
     const start = rawText.length;
     rawText += node.nodeValue;
     pieces.push({
@@ -1702,6 +1730,7 @@ function buildCommentTextIndex(root) {
       start,
       end: rawText.length,
     });
+    lastBlockAncestor = blockAncestor;
     node = walker.nextNode();
   }
 
@@ -1761,38 +1790,103 @@ function findCommentMatch(comment, index) {
     return null;
   }
 
-  const candidates = findAllOccurrences(index.normalized, selectedText);
+  const anchorPrefix = normalizeForCommentMatch(comment.anchorPrefix);
+  const anchorSuffix = normalizeForCommentMatch(comment.anchorSuffix);
+  const textIndex = Number.isInteger(comment.textIndex) ? comment.textIndex : -1;
+  const hasContext = Boolean(anchorPrefix || anchorSuffix);
+
+  // 第 1 档：原文 + 上下文锚点同时匹配（前后定位）。
+  if (hasContext) {
+    const match = tryFindCommentCandidate(index, selectedText, {
+      anchorPrefix,
+      anchorSuffix,
+      textIndex,
+      requireContext: true,
+    });
+    if (match) {
+      return match;
+    }
+  }
+
+  // 第 2 档：原文匹配，不要求上下文锚点完全一致。
+  // 用于"前后有改动但选区文字还在"的情况。
+  const exactMatch = tryFindCommentCandidate(index, selectedText, {
+    anchorPrefix,
+    anchorSuffix,
+    textIndex,
+    requireContext: false,
+  });
+  if (exactMatch) {
+    return exactMatch;
+  }
+
+  // 第 3 档：模糊匹配。从选区两端各截掉 10%~25% 后再尝试。
+  // 用于"选区文字略有变化"的情况，按 textIndex 选最接近的位置。
+  if (selectedText.length > 24) {
+    const trimPercents = [0.1, 0.15, 0.2, 0.25];
+    for (const trimPercent of trimPercents) {
+      const trimAmount = Math.floor(selectedText.length * trimPercent);
+      if (trimAmount < 1) {
+        continue;
+      }
+      const trimmed = selectedText.slice(trimAmount, selectedText.length - trimAmount);
+      if (trimmed.length < 6) {
+        break;
+      }
+
+      const adjustedTextIndex = textIndex >= 0 ? textIndex + trimAmount : -1;
+      const fuzzyMatch = tryFindCommentCandidate(index, trimmed, {
+        anchorPrefix,
+        anchorSuffix,
+        textIndex: adjustedTextIndex,
+        requireContext: false,
+      });
+      if (fuzzyMatch) {
+        return fuzzyMatch;
+      }
+    }
+  }
+
+  return null;
+}
+
+function tryFindCommentCandidate(index, searchText, options) {
+  const candidates = findAllOccurrences(index.normalized, searchText);
   if (candidates.length === 0) {
     return null;
   }
 
-  const anchorPrefix = normalizeForCommentMatch(comment.anchorPrefix);
-  const anchorSuffix = normalizeForCommentMatch(comment.anchorSuffix);
-  const contextCandidates = anchorPrefix || anchorSuffix
-    ? candidates.filter((position) => isCommentContextMatch(index.normalized, selectedText, position, {
-        anchorPrefix,
-        anchorSuffix,
-      }))
-    : candidates;
-  if (contextCandidates.length === 0) {
+  let candidatesToScore = candidates;
+  if (options.requireContext && (options.anchorPrefix || options.anchorSuffix)) {
+    candidatesToScore = candidates.filter((position) =>
+      isCommentContextMatch(index.normalized, searchText, position, {
+        anchorPrefix: options.anchorPrefix,
+        anchorSuffix: options.anchorSuffix,
+      })
+    );
+    if (candidatesToScore.length === 0) {
+      return null;
+    }
+  }
+
+  const best = candidatesToScore
+    .map((position) => ({
+      position,
+      score: scoreCommentMatch(index.normalized, searchText, position, {
+        anchorPrefix: options.anchorPrefix,
+        anchorSuffix: options.anchorSuffix,
+        textIndex: options.textIndex,
+      }),
+    }))
+    .sort((left, right) => left.score - right.score)[0];
+
+  const normalizedEnd = best.position + searchText.length;
+  if (normalizedEnd - 1 >= index.map.length) {
     return null;
   }
 
-  const textIndex = Number.isInteger(comment.textIndex) ? comment.textIndex : -1;
-  const bestPosition = contextCandidates
-    .map((position) => ({
-      position,
-      score: scoreCommentMatch(index.normalized, selectedText, position, {
-        anchorPrefix,
-        anchorSuffix,
-        textIndex,
-      }),
-    }))
-    .sort((left, right) => left.score - right.score)[0].position;
-  const normalizedEnd = bestPosition + selectedText.length;
-  const start = index.map[bestPosition];
+  const start = index.map[best.position];
   const end = index.map[normalizedEnd - 1] + 1;
-
   if (!Number.isInteger(start) || !Number.isInteger(end) || end <= start) {
     return null;
   }
