@@ -2011,24 +2011,41 @@ function renderCommentNavigator() {
     return;
   }
 
-  const locatedComments = getLocatedComments();
   const navigator = document.createElement("div");
   navigator.className = "comment-navigator";
 
   const summary = document.createElement("span");
   summary.className = "comment-navigator-summary";
-  summary.textContent = `评论 ${locatedComments.length}/${currentComments.length}`;
+  summary.textContent = getCommentNavigatorSummary();
 
   const nextButton = document.createElement("button");
   nextButton.type = "button";
   nextButton.textContent = "下一个评论";
-  nextButton.disabled = locatedComments.length === 0;
+  nextButton.disabled = getLocatedComments().length === 0;
   nextButton.addEventListener("click", () => {
     focusNextComment();
   });
 
   navigator.append(summary, nextButton);
   previewElement.append(navigator);
+}
+
+function getCommentNavigatorSummary() {
+  const locatedComments = getLocatedComments();
+  const locatedCount = locatedComments.length;
+  const totalCount = currentComments.length;
+  const unlocatedCount = Math.max(0, totalCount - locatedCount);
+  const currentIndex = locatedComments.findIndex((comment) => Number(comment.id) === Number(activeCommentId));
+  const position = currentIndex >= 0 ? `${currentIndex + 1}` : "–";
+  const base = `评论 ${position}/${locatedCount}`;
+  return unlocatedCount > 0 ? `${base} · 未定位 ${unlocatedCount}` : base;
+}
+
+function refreshCommentNavigatorSummary() {
+  const summary = document.querySelector(".comment-navigator-summary");
+  if (summary) {
+    summary.textContent = getCommentNavigatorSummary();
+  }
 }
 
 function getLocatedComments() {
@@ -2056,6 +2073,7 @@ function focusComment(commentId, { showPopover = true } = {}) {
 
   activeCommentId = Number(commentId);
   updateActiveCommentState();
+  refreshCommentNavigatorSummary();
   anchor.elements[0].scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
   if (showPopover) {
     window.setTimeout(() => {
