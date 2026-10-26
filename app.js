@@ -183,13 +183,36 @@ function renderMermaidBlock(source) {
 }
 
 function renderPlantumlBlock(source) {
-  // 自动去掉 @startuml / @enduml 包裹
-  let code = source.trim();
-  code = code.replace(/^@startuml\s*/i, "").replace(/@enduml\s*$/i, "");
-  const encoded = plantumlEncoder.encode(code);
-  const url = `https://www.plantuml.com/plantuml/svg/${encoded}`;
+  const code = stripPlantumlWrapper(source);
   // data-source 保存原始代码，前端失败时回显
-  return `<img class="plantuml-img" src="${url}" alt="PlantUML diagram" data-source="${md.utils.escapeHtml(code)}" loading="lazy">`;
+  return `<img class="plantuml-img" src="${plantumlImageUrl(code)}" alt="PlantUML diagram" data-source="${md.utils.escapeHtml(code)}" loading="lazy">`;
+}
+
+function stripPlantumlWrapper(source) {
+  // 自动去掉 @startuml / @enduml 包裹
+  return source
+    .trim()
+    .replace(/^@startuml\s*/i, "")
+    .replace(/@enduml\s*$/i, "");
+}
+
+function plantumlImageUrl(code) {
+  return `https://www.plantuml.com/plantuml/svg/${plantumlEncoder.encode(code)}`;
+}
+
+async function readTextFile(filePath) {
+  const buffer = await fsp.readFile(filePath);
+  const utf8 = buffer.toString("utf8");
+
+  if (!utf8.includes("�")) {
+    return utf8;
+  }
+
+  try {
+    return new TextDecoder("gbk").decode(buffer);
+  } catch (error) {
+    return utf8;
+  }
 }
 
 md.core.ruler.after("inline", "mermaid_paragraph", (state) => {
@@ -263,7 +286,8 @@ function isSupportedFile(kind, filename) {
     isXlsxFile(filename) ||
     isTextFile(filename) ||
     isCFile(filename) ||
-    isPdfFile(filename)
+    isPdfFile(filename) ||
+    isPumlFile(filename)
   );
 }
 
@@ -297,6 +321,11 @@ function isPdfFile(filename) {
   return ext === ".pdf";
 }
 
+function isPumlFile(filename) {
+  const ext = path.extname(filename).toLowerCase();
+  return ext === ".puml" || ext === ".plantuml";
+}
+
 function getFileFormat(filename) {
   if (isHtmlFile(filename)) {
     return "html";
@@ -312,6 +341,9 @@ function getFileFormat(filename) {
   }
   if (isPdfFile(filename)) {
     return "pdf";
+  }
+  if (isPumlFile(filename)) {
+    return "puml";
   }
   return "markdown";
 }
@@ -1561,6 +1593,49 @@ app.get(
       html: md.render(source),
     });
     logInfo("markdown_preview_loaded", { path: relativePath });
+  })
+);
+
+app.get(
+  "/api/puml",
+  asyncHandler(async (req, res) => {
+    const relativePath = String(req.query.path || "");
+
+    if (!isPumlFile(relativePath)) {
+      res.status(400).json({ error: "Only PlantUML files under docs can be previewed." });
+      return;
+    }
+
+    const filePath = ensureInside(docsRoot, relativePath);
+    let stat;
+
+    try {
+      stat = await fsp.stat(filePath);
+    } catch (error) {
+      if (error.code === "ENOENT") {
+        logWarn("puml_preview_missing", { path: relativePath });
+        res.status(404).json({ error: "PlantUML file not found." });
+        return;
+      }
+
+      throw error;
+    }
+
+    if (!stat.isFile()) {
+      logWarn("puml_preview_not_file", { path: relativePath });
+      res.status(404).json({ error: "PlantUML file not found." });
+      return;
+    }
+
+    const source = stripPlantumlWrapper(await readTextFile(filePath));
+
+    res.json({
+      path: relativePath,
+      title: path.basename(relativePath),
+      source,
+      imageUrl: plantumlImageUrl(source),
+    });
+    logInfo("puml_preview_loaded", { path: relativePath });
   })
 );
 

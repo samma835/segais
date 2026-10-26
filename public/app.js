@@ -34,7 +34,7 @@ function setPreview(content) {
   previewElement.replaceChildren(content);
 }
 
-function showEmptyState(message = "选择左侧文档开始预览", detail = "支持 docs 下的 Markdown、HTML、Excel、PDF、文本和 C 源码文件。") {
+function showEmptyState(message = "选择左侧文档开始预览", detail = "支持 docs 下的 Markdown、HTML、Excel、PDF、文本、C 源码和 PlantUML 文件。") {
   const container = document.createElement("div");
   container.className = "empty-state";
 
@@ -573,6 +573,10 @@ function getDocumentFormat(filePath) {
     return "pdf";
   }
 
+  if (cleanPath.endsWith(".puml") || cleanPath.endsWith(".plantuml")) {
+    return "puml";
+  }
+
   return null;
 }
 
@@ -945,6 +949,52 @@ function loadPdf(item, requestId) {
   clearCommentsPanel();
 }
 
+async function loadPuml(item, requestId) {
+  const response = await fetch(`/api/puml?path=${encodeURIComponent(item.path)}`, {
+    headers: { Accept: "application/json" },
+  });
+
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    throw new Error(data.error || "PlantUML 加载失败");
+  }
+
+  const data = await response.json();
+  if (!isCurrentPreview(requestId)) {
+    return;
+  }
+
+  const container = document.createElement("article");
+  container.className = "puml-preview";
+  container.appendChild(createFileToolbar(item, "下载原始文件"));
+
+  const image = document.createElement("img");
+  image.className = "plantuml-img";
+  image.alt = "PlantUML diagram";
+  image.src = data.imageUrl;
+  image.dataset.source = data.source;
+  image.loading = "lazy";
+  container.appendChild(image);
+
+  const details = document.createElement("details");
+  details.className = "puml-source";
+
+  const summary = document.createElement("summary");
+  summary.textContent = "查看源码";
+
+  const pre = document.createElement("pre");
+  pre.className = "text-preview";
+  pre.textContent = data.source;
+
+  details.append(summary, pre);
+  container.appendChild(details);
+
+  setPreview(container);
+  clearCommentsPanel();
+
+  await renderPlantumlDiagrams(container, requestId);
+}
+
 async function loadXlsx(item, requestId) {
   if (!isCurrentPreview(requestId)) {
     return;
@@ -1305,6 +1355,8 @@ async function openItem(item, { updateUrl = true } = {}) {
       await loadCCode(item, requestId);
     } else if (item.format === "pdf") {
       loadPdf(item, requestId);
+    } else if (item.format === "puml") {
+      await loadPuml(item, requestId);
     } else {
       await loadMarkdown(item, requestId);
     }

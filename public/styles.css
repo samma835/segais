@@ -1465,3 +1465,57 @@ button {
   border: 0;
   background: #ffffff;
 }
+
+.puml-preview {
+  width: min(100%, 1040px);
+  margin: 0 auto;
+  padding: 32px 42px 72px;
+}
+
+.puml-preview .plantuml-img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+  border: 1px solid #d8dee4;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.puml-source {
+  margin-top: 18px;
+}
+
+.puml-source summary {
+  color: #57606a;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.puml-source .text-preview {
+  margin-top: 12px;
+}
+
+.plantuml-fallback {
+  border: 1px solid #f5c2c7;
+  border-radius: 6px;
+  background: #f8d7da;
+  margin: 1em 0;
+  padding: 1em;
+  color: #842029;
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+}
+
+.plantuml-fallback p {
+  margin: 0 0 0.5em;
+  font-weight: bold;
+}
+
+.plantuml-fallback pre {
+  background: rgba(255, 255, 255, 0.5);
+  margin: 0;
+  overflow-x: auto;
+  padding: 0.5em;
+  white-space: pre-wrap;
+}
