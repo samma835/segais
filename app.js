@@ -19,6 +19,7 @@ const docsRoot = path.join(rootDir, "docs");
 const publicRoot = path.join(rootDir, "public");
 const mermaidRoot = path.join(rootDir, "node_modules", "mermaid", "dist");
 const xlsxRoot = path.join(rootDir, "node_modules", "xlsx", "dist");
+const prismRoot = path.join(rootDir, "node_modules", "prismjs");
 const changelogPath = path.join(rootDir, "CHANGELOG.md");
 const authConfigPath = process.env.DOCS_AUTH_CONFIG || path.join(rootDir, "config", "auth.local.json");
 const dataDir = path.join(rootDir, "data");
@@ -256,7 +257,14 @@ function isSupportedFile(kind, filename) {
   if (kind !== "docs") {
     return false;
   }
-  return isMarkdownFile(filename) || isHtmlFile(filename) || isXlsxFile(filename);
+  return (
+    isMarkdownFile(filename) ||
+    isHtmlFile(filename) ||
+    isXlsxFile(filename) ||
+    isTextFile(filename) ||
+    isCFile(filename) ||
+    isPdfFile(filename)
+  );
 }
 
 function isMarkdownFile(filename) {
@@ -274,12 +282,36 @@ function isXlsxFile(filename) {
   return ext === ".xlsx";
 }
 
+function isTextFile(filename) {
+  const ext = path.extname(filename).toLowerCase();
+  return ext === ".txt";
+}
+
+function isCFile(filename) {
+  const ext = path.extname(filename).toLowerCase();
+  return ext === ".c";
+}
+
+function isPdfFile(filename) {
+  const ext = path.extname(filename).toLowerCase();
+  return ext === ".pdf";
+}
+
 function getFileFormat(filename) {
   if (isHtmlFile(filename)) {
     return "html";
   }
   if (isXlsxFile(filename)) {
     return "xlsx";
+  }
+  if (isTextFile(filename)) {
+    return "text";
+  }
+  if (isCFile(filename)) {
+    return "c";
+  }
+  if (isPdfFile(filename)) {
+    return "pdf";
   }
   return "markdown";
 }
@@ -1316,6 +1348,7 @@ app.use(requestLogger);
 app.use("/assets", express.static(publicRoot, { index: false }));
 app.use("/vendor/mermaid", express.static(mermaidRoot, { index: false }));
 app.use("/vendor/xlsx", express.static(xlsxRoot, { index: false }));
+app.use("/vendor/prism", express.static(prismRoot, { index: false }));
 
 app.get("/favicon.ico", (req, res) => {
   res.sendFile(path.join(publicRoot, "favicon.ico"));

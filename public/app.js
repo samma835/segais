@@ -13,6 +13,7 @@ const resizer = document.querySelector("#resizer");
 
 const minSidebarWidth = 220;
 const maxSidebarRatio = 0.5;
+const maxPreviewTextBytes = 5 * 1024 * 1024;
 let activeItem = null;
 let currentTree = [];
 let previewRequestId = 0;
@@ -33,7 +34,7 @@ function setPreview(content) {
   previewElement.replaceChildren(content);
 }
 
-function showEmptyState(message = "选择左侧文档开始预览", detail = "支持 docs 下的 Markdown、HTML、Excel 文件。") {
+function showEmptyState(message = "选择左侧文档开始预览", detail = "支持 docs 下的 Markdown、HTML、Excel、PDF、文本和 C 源码文件。") {
   const container = document.createElement("div");
   container.className = "empty-state";
 
@@ -560,6 +561,18 @@ function getDocumentFormat(filePath) {
     return "xlsx";
   }
 
+  if (cleanPath.endsWith(".txt")) {
+    return "text";
+  }
+
+  if (cleanPath.endsWith(".c")) {
+    return "c";
+  }
+
+  if (cleanPath.endsWith(".pdf")) {
+    return "pdf";
+  }
+
   return null;
 }
 
@@ -815,6 +828,120 @@ function loadHtml(item, requestId) {
   frame.sandbox = "allow-forms allow-modals allow-popups allow-same-origin allow-scripts";
   frame.src = `/preview/docs/${encodePreviewPath(item.path)}${item.previewSearch || ""}${item.previewHash || ""}`;
   setPreview(frame);
+  clearCommentsPanel();
+}
+
+function createFileToolbar(item, label) {
+  const toolbar = document.createElement("div");
+  toolbar.className = "file-toolbar";
+
+  const downloadLink = document.createElement("a");
+  downloadLink.className = "file-download-link";
+  downloadLink.textContent = label;
+  downloadLink.href = `/preview/docs/${encodePreviewPath(item.path)}`;
+  downloadLink.download = item.name;
+  downloadLink.setAttribute("role", "button");
+
+  toolbar.appendChild(downloadLink);
+  return toolbar;
+}
+
+function decodeTextBuffer(buffer) {
+  const bytes = new Uint8Array(buffer);
+  const utf8 = new TextDecoder("utf-8").decode(bytes);
+
+  if (!utf8.includes("�")) {
+    return utf8;
+  }
+
+  try {
+    return new TextDecoder("gbk").decode(bytes);
+  } catch (error) {
+    return utf8;
+  }
+}
+
+async function fetchTextFile(item) {
+  const response = await fetch(`/preview/docs/${encodePreviewPath(item.path)}`, {
+    headers: { Accept: "text/plain" },
+  });
+
+  if (!response.ok) {
+    throw new Error(`文件加载失败（HTTP ${response.status}）`);
+  }
+
+  const contentLength = Number(response.headers.get("content-length") || 0);
+  if (contentLength > maxPreviewTextBytes) {
+    throw new Error("文件过大，请下载后查看。");
+  }
+
+  return decodeTextBuffer(await response.arrayBuffer());
+}
+
+async function loadText(item, requestId) {
+  const content = await fetchTextFile(item);
+  if (!isCurrentPreview(requestId)) {
+    return;
+  }
+
+  const container = document.createElement("article");
+  container.className = "text-preview-wrapper";
+  container.appendChild(createFileToolbar(item, "下载原始文件"));
+
+  const pre = document.createElement("pre");
+  pre.className = "text-preview";
+  pre.textContent = content;
+
+  container.appendChild(pre);
+
+  setPreview(container);
+  clearCommentsPanel();
+}
+
+async function loadCCode(item, requestId) {
+  const content = await fetchTextFile(item);
+  if (!isCurrentPreview(requestId)) {
+    return;
+  }
+
+  const container = document.createElement("article");
+  container.className = "text-preview-wrapper";
+  container.appendChild(createFileToolbar(item, "下载原始文件"));
+
+  const pre = document.createElement("pre");
+  pre.className = "code-preview";
+
+  const code = document.createElement("code");
+  code.className = "language-c";
+  code.textContent = content;
+  pre.appendChild(code);
+
+  container.appendChild(pre);
+
+  setPreview(container);
+  clearCommentsPanel();
+
+  if (window.Prism) {
+    window.Prism.highlightElement(code);
+  }
+}
+
+function loadPdf(item, requestId) {
+  if (!isCurrentPreview(requestId)) {
+    return;
+  }
+
+  const container = document.createElement("div");
+  container.className = "pdf-preview-wrapper";
+  container.appendChild(createFileToolbar(item, "下载原始 PDF"));
+
+  const frame = document.createElement("iframe");
+  frame.className = "pdf-preview";
+  frame.title = item.name;
+  frame.src = `/preview/docs/${encodePreviewPath(item.path)}`;
+  container.appendChild(frame);
+
+  setPreview(container);
   clearCommentsPanel();
 }
 
@@ -1172,6 +1299,12 @@ async function openItem(item, { updateUrl = true } = {}) {
       loadHtml(item, requestId);
     } else if (item.format === "xlsx") {
       await loadXlsx(item, requestId);
+    } else if (item.format === "text") {
+      await loadText(item, requestId);
+    } else if (item.format === "c") {
+      await loadCCode(item, requestId);
+    } else if (item.format === "pdf") {
+      loadPdf(item, requestId);
     } else {
       await loadMarkdown(item, requestId);
     }

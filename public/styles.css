@@ -1202,14 +1202,16 @@ button {
   padding: 32px 36px 72px;
 }
 
-.xlsx-toolbar {
+.xlsx-toolbar,
+.file-toolbar {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
   margin: 0 0 18px;
 }
 
-.xlsx-download-link {
+.xlsx-download-link,
+.file-download-link {
   min-height: 32px;
   border: 1px solid #d0d7de;
   border-radius: 6px;
@@ -1225,7 +1227,8 @@ button {
   text-decoration: none;
 }
 
-.xlsx-download-link:hover {
+.xlsx-download-link:hover,
+.file-download-link:hover {
   background: #eef1f4;
 }
 
@@ -1346,4 +1349,119 @@ button {
   .xlsx-preview {
     padding: 24px 18px 56px;
   }
+}
+
+.text-preview-wrapper {
+  width: min(100%, 1040px);
+  margin: 0 auto;
+  padding: 32px 42px 72px;
+}
+
+.text-preview,
+.code-preview {
+  margin: 0;
+  border: 1px solid #d8dee4;
+  border-radius: 8px;
+  background: #f6f8fa;
+  padding: 16px 18px;
+  overflow: auto;
+  color: #24292f;
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  font-size: 13px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  word-break: break-word;
+  tab-size: 4;
+}
+
+.code-preview {
+  white-space: pre;
+  word-break: normal;
+}
+
+.code-preview code {
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+}
+
+.code-preview .token.comment,
+.code-preview .token.prolog,
+.code-preview .token.doctype,
+.code-preview .token.cdata {
+  color: #6a737d;
+  font-style: italic;
+}
+
+.code-preview .token.punctuation {
+  color: #57606a;
+}
+
+.code-preview .token.namespace {
+  opacity: 0.75;
+}
+
+.code-preview .token.property,
+.code-preview .token.tag,
+.code-preview .token.constant,
+.code-preview .token.symbol,
+.code-preview .token.deleted {
+  color: #cf222e;
+}
+
+.code-preview .token.boolean,
+.code-preview .token.number {
+  color: #0550ae;
+}
+
+.code-preview .token.selector,
+.code-preview .token.attr-name,
+.code-preview .token.string,
+.code-preview .token.char,
+.code-preview .token.builtin,
+.code-preview .token.inserted {
+  color: #0a3069;
+}
+
+.code-preview .token.operator,
+.code-preview .token.entity,
+.code-preview .token.url,
+.code-preview .token.variable {
+  color: #953800;
+}
+
+.code-preview .token.atrule,
+.code-preview .token.attr-value,
+.code-preview .token.function,
+.code-preview .token.class-name {
+  color: #8250df;
+}
+
+.code-preview .token.keyword {
+  color: #cf222e;
+}
+
+.code-preview .token.regex,
+.code-preview .token.important {
+  color: #0550ae;
+}
+
+.pdf-preview-wrapper {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.pdf-preview-wrapper .file-toolbar {
+  margin: 0;
+  padding: 12px 20px 0;
+}
+
+.pdf-preview {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+  border: 0;
+  background: #ffffff;
 }
