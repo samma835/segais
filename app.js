@@ -365,6 +365,11 @@ async function scanDirectory(baseDir, kind, relativePath = "") {
       continue;
     }
 
+    // 依赖目录里的文件对文档没有意义，整棵子树跳过
+    if (entry.isDirectory() && entry.name === "node_modules") {
+      continue;
+    }
+
     const childRelativePath = toPosixPath(path.join(relativePath, entry.name));
 
     if (entry.isDirectory()) {
