@@ -1466,6 +1466,35 @@ button {
   background: #ffffff;
 }
 
+.image-preview-wrapper {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.image-preview-wrapper .file-toolbar {
+  margin: 0;
+  padding: 12px 20px 0;
+}
+
+.image-preview {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: 16px 20px 28px;
+  box-sizing: border-box;
+  cursor: zoom-in;
+  background: #ffffff;
+}
+
+.image-preview.previewable-image:focus {
+  border-radius: 4px;
+  outline: 3px solid rgba(9, 105, 218, 0.22);
+  outline-offset: 3px;
+}
+
 .puml-preview {
   width: min(100%, 1040px);
   margin: 0 auto;

@@ -34,7 +34,7 @@ function setPreview(content) {
   previewElement.replaceChildren(content);
 }
 
-function showEmptyState(message = "选择左侧文档开始预览", detail = "支持 docs 下的 Markdown、HTML、Excel、PDF、文本、C 源码和 PlantUML 文件。") {
+function showEmptyState(message = "选择左侧文档开始预览", detail = "支持 docs 下的 Markdown、HTML、Excel、PDF、图片、文本、C 源码和 PlantUML 文件。") {
   const container = document.createElement("div");
   container.className = "empty-state";
 
@@ -577,6 +577,10 @@ function getDocumentFormat(filePath) {
     return "puml";
   }
 
+  if (cleanPath.endsWith(".png") || cleanPath.endsWith(".jpg") || cleanPath.endsWith(".jpeg")) {
+    return "image";
+  }
+
   return null;
 }
 
@@ -944,6 +948,52 @@ function loadPdf(item, requestId) {
   frame.title = item.name;
   frame.src = `/preview/docs/${encodePreviewPath(item.path)}`;
   container.appendChild(frame);
+
+  setPreview(container);
+  clearCommentsPanel();
+}
+
+function loadImage(item, requestId) {
+  if (!isCurrentPreview(requestId)) {
+    return;
+  }
+
+  const container = document.createElement("div");
+  container.className = "image-preview-wrapper";
+  container.appendChild(createFileToolbar(item, "下载原始图片"));
+
+  const image = document.createElement("img");
+  image.className = "image-preview";
+  image.alt = item.name;
+  image.src = `/preview/docs/${encodePreviewPath(item.path)}`;
+
+  const viewableImages = [{
+    element: image,
+    src: image.src,
+    alt: item.name,
+    name: item.name,
+  }];
+
+  image.classList.add("previewable-image");
+  image.tabIndex = 0;
+  image.setAttribute("role", "button");
+  image.setAttribute("title", "查看大图");
+
+  image.addEventListener("click", (event) => {
+    event.preventDefault();
+    openImageViewer(viewableImages, 0);
+  });
+
+  image.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" && event.key !== " ") {
+      return;
+    }
+
+    event.preventDefault();
+    openImageViewer(viewableImages, 0);
+  });
+
+  container.appendChild(image);
 
   setPreview(container);
   clearCommentsPanel();
@@ -1357,6 +1407,8 @@ async function openItem(item, { updateUrl = true } = {}) {
       loadPdf(item, requestId);
     } else if (item.format === "puml") {
       await loadPuml(item, requestId);
+    } else if (item.format === "image") {
+      loadImage(item, requestId);
     } else {
       await loadMarkdown(item, requestId);
     }

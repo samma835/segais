@@ -287,7 +287,8 @@ function isSupportedFile(kind, filename) {
     isTextFile(filename) ||
     isCFile(filename) ||
     isPdfFile(filename) ||
-    isPumlFile(filename)
+    isPumlFile(filename) ||
+    isImageFile(filename)
   );
 }
 
@@ -326,6 +327,11 @@ function isPumlFile(filename) {
   return ext === ".puml" || ext === ".plantuml";
 }
 
+function isImageFile(filename) {
+  const ext = path.extname(filename).toLowerCase();
+  return ext === ".png" || ext === ".jpg" || ext === ".jpeg";
+}
+
 function getFileFormat(filename) {
   if (isHtmlFile(filename)) {
     return "html";
@@ -344,6 +350,9 @@ function getFileFormat(filename) {
   }
   if (isPumlFile(filename)) {
     return "puml";
+  }
+  if (isImageFile(filename)) {
+    return "image";
   }
   return "markdown";
 }
