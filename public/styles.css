@@ -188,6 +188,16 @@ button {
   background: #f0f3f6;
 }
 
+.tree-summary-link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.tree-summary-link.is-active {
+  color: #0969da;
+}
+
 .tree-group {
   margin-left: 14px;
   padding-left: 8px;
@@ -1493,6 +1503,48 @@ button {
   border-radius: 4px;
   outline: 3px solid rgba(9, 105, 218, 0.22);
   outline-offset: 3px;
+}
+
+.directory-view {
+  width: min(100%, 1040px);
+  margin: 0 auto;
+  padding: 32px 42px 72px;
+}
+
+.directory-view h2 {
+  margin: 0 0 16px;
+  color: #24292f;
+  font-size: 22px;
+}
+
+.directory-empty {
+  margin: 0;
+  color: #8c959f;
+  font-size: 14px;
+}
+
+.directory-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.directory-entry {
+  display: block;
+  padding: 8px 10px;
+  border-radius: 6px;
+  color: #24292f;
+  font-size: 14px;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.directory-entry:hover {
+  background: #f0f3f6;
+}
+
+.directory-entry.is-directory {
+  font-weight: 650;
 }
 
 .docx-preview-wrapper {

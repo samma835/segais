@@ -53,7 +53,7 @@ function showError(message) {
 }
 
 function clearActivePreviewState() {
-  document.querySelectorAll(".tree-item.is-active").forEach((element) => {
+  document.querySelectorAll(".tree-item.is-active, .tree-summary-link.is-active").forEach((element) => {
     element.classList.remove("is-active");
   });
   changelogButton.classList.remove("is-active");
@@ -86,6 +86,12 @@ function isChangelogUrl() {
   return new URLSearchParams(window.location.search).get("view") === "changelog";
 }
 
+// URLSearchParams 默认把空格编码成 +，为了避免链接在 + 处被截断，统一改成 %20
+function encodeSpacesInSearch(url) {
+  url.search = url.search.replace(/\+/g, "%20");
+  return url;
+}
+
 function updateUrlForItem(item) {
   const url = new URL(window.location.href);
   url.searchParams.delete("view");
@@ -99,7 +105,7 @@ function updateUrlForItem(item) {
   if (item.previewHash) {
     url.searchParams.set("previewHash", item.previewHash);
   }
-  window.history.pushState({ itemId: item.id }, "", url);
+  window.history.pushState({ itemId: item.id }, "", encodeSpacesInSearch(url));
 }
 
 function updateUrlForChangelog() {
@@ -120,7 +126,8 @@ function getItemHref(item) {
   if (item.previewHash) {
     url.searchParams.set("previewHash", item.previewHash);
   }
-  return `${url.pathname}${url.search}`;
+  const encodedUrl = encodeSpacesInSearch(url);
+  return `${encodedUrl.pathname}${encodedUrl.search}`;
 }
 
 function shouldOpenInPreview(event) {
@@ -1466,6 +1473,73 @@ async function openItem(item, { updateUrl = true } = {}) {
   }
 }
 
+function renderDirectoryView(node) {
+  const container = document.createElement("article");
+  container.className = "directory-view";
+
+  const title = document.createElement("h2");
+  title.textContent = node.name;
+  container.append(title);
+
+  const children = Array.isArray(node.children) ? node.children : [];
+
+  if (children.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "directory-empty";
+    empty.textContent = "该目录下暂无文档";
+    container.append(empty);
+    return container;
+  }
+
+  const list = document.createElement("ul");
+  list.className = "directory-list";
+
+  children.forEach((child) => {
+    const item = document.createElement("li");
+    const link = document.createElement("a");
+    link.className = child.type === "directory" ? "directory-entry is-directory" : "directory-entry";
+    link.href = getItemHref(child);
+    link.textContent = child.name;
+    link.addEventListener("click", (event) => {
+      if (!shouldOpenInPreview(event)) {
+        return;
+      }
+
+      event.preventDefault();
+      if (child.type === "directory") {
+        openDirectory(child);
+      } else {
+        openItem(child);
+      }
+    });
+
+    item.append(link);
+    list.append(item);
+  });
+
+  container.append(list);
+  return container;
+}
+
+function openDirectory(node, { updateUrl = true, expand = true } = {}) {
+  ++previewRequestId;
+  activeItem = node;
+
+  if (updateUrl) {
+    updateUrlForItem(node);
+  }
+
+  if (expand) {
+    expandTreeForItem(node);
+  }
+
+  clearActivePreviewState();
+  document.querySelector(`[data-node-id="${CSS.escape(node.id)}"]`)?.classList.add("is-active");
+
+  setPreview(renderDirectoryView(node));
+  clearCommentsPanel();
+}
+
 async function openItemFromUrl({ replaceMissing = false } = {}) {
   if (isChangelogUrl()) {
     await openChangelog({ updateUrl: false });
@@ -1478,15 +1552,20 @@ async function openItemFromUrl({ replaceMissing = false } = {}) {
   }
 
   const item = findNodeById(currentTree, route.id);
-  if (!item || item.type !== "file") {
+  if (!item) {
     if (replaceMissing) {
       activeItem = null;
-      showEmptyState("链接中的文件不存在", "请刷新目录或选择左侧目录中的其他文档。");
+      showEmptyState("链接中的文件或目录不存在", "请刷新目录或选择左侧目录中的其他文档。");
     }
     return false;
   }
 
-  await openItem({ ...item, previewSearch: route.previewSearch, previewHash: route.previewHash }, { updateUrl: false });
+  const target = { ...item, previewSearch: route.previewSearch, previewHash: route.previewHash };
+  if (target.type === "directory") {
+    openDirectory(target, { updateUrl: false });
+  } else {
+    await openItem(target, { updateUrl: false });
+  }
   return true;
 }
 
@@ -1500,7 +1579,28 @@ function createTreeNode(node) {
 
     const summary = document.createElement("summary");
     summary.className = "tree-summary";
-    summary.textContent = node.name;
+
+    const link = document.createElement("a");
+    link.className = "tree-summary-link";
+    link.href = getItemHref(node);
+    link.dataset.nodeId = node.id;
+    link.textContent = node.name;
+    link.addEventListener("click", (event) => {
+      if (!shouldOpenInPreview(event)) {
+        return;
+      }
+
+      // 展开/收起在这里统一处理，避免各浏览器对 summary 内链接的默认行为不一致
+      event.preventDefault();
+      event.stopPropagation();
+      const details = link.closest("details");
+      if (details) {
+        details.open = !details.open;
+      }
+      openDirectory(node, { expand: false });
+    });
+
+    summary.append(link);
 
     const group = document.createElement("div");
     group.className = "tree-group";
@@ -1584,11 +1684,13 @@ async function loadTree({ reloadPreview = false } = {}) {
 
     if (activeItem && reloadPreview) {
       const freshItem = findNodeById(currentTree, activeItem.id);
-      if (freshItem) {
-        await openItem(freshItem);
-      } else {
+      if (!freshItem) {
         activeItem = null;
-        showEmptyState("当前文件已不存在", "请选择左侧目录中的其他文档。");
+        showEmptyState("当前文件或目录已不存在", "请选择左侧目录中的其他文档。");
+      } else if (freshItem.type === "directory") {
+        openDirectory(freshItem);
+      } else {
+        await openItem(freshItem);
       }
     }
   } catch (error) {
