@@ -1585,22 +1585,19 @@ function createTreeNode(node) {
     link.href = getItemHref(node);
     link.dataset.nodeId = node.id;
     link.textContent = node.name;
-    link.addEventListener("click", (event) => {
+    summary.append(link);
+
+    summary.addEventListener("click", (event) => {
       if (!shouldOpenInPreview(event)) {
         return;
       }
 
-      // 展开/收起在这里统一处理，避免各浏览器对 summary 内链接的默认行为不一致
+      // 整行点击都走这里：展开/收起由代码统一处理，避免各浏览器对 summary 内链接的默认行为不一致
       event.preventDefault();
       event.stopPropagation();
-      const details = link.closest("details");
-      if (details) {
-        details.open = !details.open;
-      }
+      details.open = !details.open;
       openDirectory(node, { expand: false });
     });
-
-    summary.append(link);
 
     const group = document.createElement("div");
     group.className = "tree-group";
