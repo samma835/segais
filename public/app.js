@@ -34,7 +34,7 @@ function setPreview(content) {
   previewElement.replaceChildren(content);
 }
 
-function showEmptyState(message = "选择左侧文档开始预览", detail = "支持 docs 下的 Markdown、HTML、Excel、PDF、图片、文本、C 源码和 PlantUML 文件。") {
+function showEmptyState(message = "选择左侧文档开始预览", detail = "支持 docs 下的 Markdown、HTML、Excel、Word、PDF、图片、文本、C 源码和 PlantUML 文件。") {
   const container = document.createElement("div");
   container.className = "empty-state";
 
@@ -559,6 +559,10 @@ function getDocumentFormat(filePath) {
 
   if (cleanPath.endsWith(".xlsx")) {
     return "xlsx";
+  }
+
+  if (cleanPath.endsWith(".docx")) {
+    return "docx";
   }
 
   if (cleanPath.endsWith(".txt")) {
@@ -1086,6 +1090,46 @@ async function loadXlsx(item, requestId) {
   clearCommentsPanel();
 }
 
+async function loadDocx(item, requestId) {
+  if (!isCurrentPreview(requestId)) {
+    return;
+  }
+
+  if (!window.docx || !window.JSZip) {
+    throw new Error("Word 解析库未加载，请刷新页面重试。");
+  }
+
+  const response = await fetch(`/preview/docs/${encodePreviewPath(item.path)}`, {
+    headers: { Accept: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" },
+  });
+  if (!response.ok) {
+    throw new Error(`Word 文件加载失败（HTTP ${response.status}）`);
+  }
+
+  const buffer = await response.arrayBuffer();
+  if (!isCurrentPreview(requestId)) {
+    return;
+  }
+
+  const container = document.createElement("article");
+  container.className = "docx-preview-wrapper";
+  container.appendChild(createFileToolbar(item, "下载原始 Word"));
+
+  const body = document.createElement("div");
+  body.className = "docx-preview";
+  container.appendChild(body);
+
+  setPreview(container);
+  clearCommentsPanel();
+
+  try {
+    await window.docx.renderAsync(buffer, body, body);
+  } catch (error) {
+    console.error("DOCX render failed:", error);
+    throw new Error(`Word 文档解析失败：${error.message || error}`);
+  }
+}
+
 function createXlsxToolbar(item) {
   const toolbar = document.createElement("div");
   toolbar.className = "xlsx-toolbar";
@@ -1399,6 +1443,8 @@ async function openItem(item, { updateUrl = true } = {}) {
       loadHtml(item, requestId);
     } else if (item.format === "xlsx") {
       await loadXlsx(item, requestId);
+    } else if (item.format === "docx") {
+      await loadDocx(item, requestId);
     } else if (item.format === "text") {
       await loadText(item, requestId);
     } else if (item.format === "c") {

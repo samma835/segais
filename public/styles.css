@@ -1495,6 +1495,28 @@ button {
   outline-offset: 3px;
 }
 
+.docx-preview-wrapper {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.docx-preview-wrapper .file-toolbar {
+  margin: 0;
+  padding: 12px 20px 0;
+}
+
+.docx-preview {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+
+/* 页面比预览区宽时，居中会让左侧溢出部分无法滚动到 */
+.docx-preview .docx-wrapper {
+  align-items: safe center;
+}
+
 .puml-preview {
   width: min(100%, 1040px);
   margin: 0 auto;

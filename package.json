@@ -14,7 +14,9 @@
   "license": "ISC",
   "description": "Git-friendly document preview service for Markdown and static HTML.",
   "dependencies": {
+    "docx-preview": "^0.4.1",
     "express": "^4.19.2",
+    "jszip": "^3.10.2",
     "markdown-it": "^14.1.0",
     "mermaid": "^10.9.6",
     "plantuml-encoder": "^1.4.0",

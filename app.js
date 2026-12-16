@@ -19,6 +19,8 @@ const docsRoot = path.join(rootDir, "docs");
 const publicRoot = path.join(rootDir, "public");
 const mermaidRoot = path.join(rootDir, "node_modules", "mermaid", "dist");
 const xlsxRoot = path.join(rootDir, "node_modules", "xlsx", "dist");
+const jszipRoot = path.join(rootDir, "node_modules", "jszip", "dist");
+const docxPreviewRoot = path.join(rootDir, "node_modules", "docx-preview", "dist");
 const prismRoot = path.join(rootDir, "node_modules", "prismjs");
 const changelogPath = path.join(rootDir, "CHANGELOG.md");
 const authConfigPath = process.env.DOCS_AUTH_CONFIG || path.join(rootDir, "config", "auth.local.json");
@@ -284,6 +286,7 @@ function isSupportedFile(kind, filename) {
     isMarkdownFile(filename) ||
     isHtmlFile(filename) ||
     isXlsxFile(filename) ||
+    isDocxFile(filename) ||
     isTextFile(filename) ||
     isCFile(filename) ||
     isPdfFile(filename) ||
@@ -305,6 +308,11 @@ function isHtmlFile(filename) {
 function isXlsxFile(filename) {
   const ext = path.extname(filename).toLowerCase();
   return ext === ".xlsx";
+}
+
+function isDocxFile(filename) {
+  const ext = path.extname(filename).toLowerCase();
+  return ext === ".docx";
 }
 
 function isTextFile(filename) {
@@ -338,6 +346,9 @@ function getFileFormat(filename) {
   }
   if (isXlsxFile(filename)) {
     return "xlsx";
+  }
+  if (isDocxFile(filename)) {
+    return "docx";
   }
   if (isTextFile(filename)) {
     return "text";
@@ -1394,6 +1405,8 @@ app.use(requestLogger);
 app.use("/assets", express.static(publicRoot, { index: false }));
 app.use("/vendor/mermaid", express.static(mermaidRoot, { index: false }));
 app.use("/vendor/xlsx", express.static(xlsxRoot, { index: false }));
+app.use("/vendor/jszip", express.static(jszipRoot, { index: false }));
+app.use("/vendor/docx-preview", express.static(docxPreviewRoot, { index: false }));
 app.use("/vendor/prism", express.static(prismRoot, { index: false }));
 
 app.get("/favicon.ico", (req, res) => {
