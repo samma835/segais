@@ -94,27 +94,28 @@ button {
   line-height: 1.4;
 }
 
-.sidebar-action {
+.sidebar-collapse-button {
   width: 100%;
-  min-height: 38px;
-  border: 1px solid #d0d7de;
+  min-height: 30px;
+  border: 0;
   border-radius: 6px;
-  background: #f6f8fa;
-  color: #24292f;
+  background: transparent;
+  color: #57606a;
   cursor: pointer;
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 8px;
-  font-weight: 650;
+  padding: 0 8px;
+  font-size: 16px;
+  line-height: 1;
 }
 
-.sidebar-action:hover {
-  background: #eef1f4;
+.sidebar-collapse-button:hover {
+  background: #f0f3f6;
+  color: #24292f;
 }
 
 .sidebar-footer {
-  padding: 10px 8px 12px;
+  padding: 6px 8px 8px;
   border-top: 1px solid #d8dee4;
 }
 
@@ -214,7 +215,7 @@ button {
 .sidebar-restore {
   position: absolute;
   z-index: 4;
-  top: 14px;
+  bottom: 14px;
   left: 12px;
   width: 34px;
   height: 34px;
