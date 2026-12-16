@@ -74,17 +74,24 @@ button {
   font-weight: 700;
 }
 
+.sidebar-title-button {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.sidebar-title-button:hover {
+  color: #0969da;
+}
+
 .sidebar-tagline {
-  align-self: flex-start;
+  margin: 0;
   color: #8c959f;
   font-size: 12px;
   line-height: 1.4;
-  text-decoration: none;
-}
-
-.sidebar-tagline:hover {
-  color: #57606a;
-  text-decoration: underline;
 }
 
 .sidebar-action {

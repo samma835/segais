@@ -4,7 +4,7 @@ const treeElement = document.querySelector("#tree");
 const previewElement = document.querySelector("#preview");
 const collapseSidebarButton = document.querySelector("#collapseSidebar");
 const restoreSidebarButton = document.querySelector("#restoreSidebar");
-const readmeLink = document.querySelector("#openReadme");
+const reloadButton = document.querySelector("#reloadPage");
 const shell = document.querySelector(".shell");
 const resizer = document.querySelector("#resizer");
 
@@ -2760,20 +2760,7 @@ window.addEventListener("resize", () => {
 
 collapseSidebarButton.addEventListener("click", () => setSidebarCollapsed(true));
 restoreSidebarButton.addEventListener("click", () => setSidebarCollapsed(false));
-readmeLink.addEventListener("click", (event) => {
-  if (!shouldOpenInPreview(event)) {
-    return;
-  }
-
-  event.preventDefault();
-  const readme = findNodeById(currentTree, "docs:README.md");
-  if (readme) {
-    openItem(readme);
-    return;
-  }
-
-  showEmptyState("README.md 不存在", "请确认 docs 仓库根目录下有 README.md。");
-});
+reloadButton.addEventListener("click", () => window.location.reload());
 window.addEventListener("popstate", () => {
   openItemFromUrl({ replaceMissing: true });
 });
