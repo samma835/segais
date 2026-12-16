@@ -2,12 +2,9 @@ import mermaid from "/vendor/mermaid/mermaid.esm.min.mjs";
 
 const treeElement = document.querySelector("#tree");
 const previewElement = document.querySelector("#preview");
-const refreshButton = document.querySelector("#refreshTree");
-const changelogButton = document.querySelector("#showChangelog");
-const restartButton = document.querySelector("#restartService");
 const collapseSidebarButton = document.querySelector("#collapseSidebar");
 const restoreSidebarButton = document.querySelector("#restoreSidebar");
-const refreshStatus = document.querySelector("#refreshStatus");
+const readmeLink = document.querySelector("#openReadme");
 const shell = document.querySelector(".shell");
 const resizer = document.querySelector("#resizer");
 
@@ -56,7 +53,6 @@ function clearActivePreviewState() {
   document.querySelectorAll(".tree-item.is-active, .tree-summary-link.is-active").forEach((element) => {
     element.classList.remove("is-active");
   });
-  changelogButton.classList.remove("is-active");
 }
 
 function encodePreviewPath(filePath) {
@@ -82,10 +78,6 @@ function getItemFromUrl() {
   };
 }
 
-function isChangelogUrl() {
-  return new URLSearchParams(window.location.search).get("view") === "changelog";
-}
-
 // URLSearchParams 默认把空格编码成 +，为了避免链接在 + 处被截断，统一改成 %20
 function encodeSpacesInSearch(url) {
   url.search = url.search.replace(/\+/g, "%20");
@@ -106,14 +98,6 @@ function updateUrlForItem(item) {
     url.searchParams.set("previewHash", item.previewHash);
   }
   window.history.pushState({ itemId: item.id }, "", encodeSpacesInSearch(url));
-}
-
-function updateUrlForChangelog() {
-  const url = new URL(window.location.href);
-  url.searchParams.delete("type");
-  url.searchParams.delete("path");
-  url.searchParams.set("view", "changelog");
-  window.history.pushState({ view: "changelog" }, "", url);
 }
 
 function getItemHref(item) {
@@ -433,45 +417,6 @@ function getCurrentMarkdownPdfHtml() {
   clone.querySelector(".markdown-toolbar")?.remove();
   clone.querySelectorAll(".column-resize-handle").forEach((handle) => handle.remove());
   return clone.innerHTML;
-}
-
-async function openChangelog({ updateUrl = true } = {}) {
-  const requestId = ++previewRequestId;
-  activeItem = null;
-  if (updateUrl) {
-    updateUrlForChangelog();
-  }
-
-  clearActivePreviewState();
-  changelogButton.classList.add("is-active");
-
-  try {
-    const response = await fetch("/api/changelog", {
-      headers: { Accept: "application/json" },
-    });
-
-    if (!response.ok) {
-      const data = await response.json().catch(() => ({}));
-      throw new Error(data.error || "更新日志加载失败");
-    }
-
-    const data = await response.json();
-    if (!isCurrentPreview(requestId)) {
-      return;
-    }
-
-    const article = document.createElement("article");
-    article.className = "markdown-body changelog-body";
-    article.innerHTML = data.html;
-    setPreview(article);
-    enhanceMarkdownTables(article);
-    clearCommentsPanel();
-  } catch (error) {
-    if (isCurrentPreview(requestId)) {
-      console.error("Changelog load failed:", error);
-      showError(error.message);
-    }
-  }
 }
 
 function enhanceMarkdownTables(root) {
@@ -1541,11 +1486,6 @@ function openDirectory(node, { updateUrl = true, expand = true } = {}) {
 }
 
 async function openItemFromUrl({ replaceMissing = false } = {}) {
-  if (isChangelogUrl()) {
-    await openChangelog({ updateUrl: false });
-    return true;
-  }
-
   const route = getItemFromUrl();
   if (!route) {
     return false;
@@ -1653,7 +1593,7 @@ function findNodeById(nodes, id) {
   return null;
 }
 
-async function loadTree({ reloadPreview = false } = {}) {
+async function loadTree() {
   try {
     const response = await fetch("/api/tree", { headers: { Accept: "application/json" } });
 
@@ -1671,140 +1611,9 @@ async function loadTree({ reloadPreview = false } = {}) {
     } else {
       treeElement.replaceChildren(...currentTree.map(createTreeNode));
     }
-
-    if (reloadPreview) {
-      const openedFromUrl = await openItemFromUrl({ replaceMissing: true });
-      if (openedFromUrl) {
-        return;
-      }
-    }
-
-    if (activeItem && reloadPreview) {
-      const freshItem = findNodeById(currentTree, activeItem.id);
-      if (!freshItem) {
-        activeItem = null;
-        showEmptyState("当前文件或目录已不存在", "请选择左侧目录中的其他文档。");
-      } else if (freshItem.type === "directory") {
-        openDirectory(freshItem);
-      } else {
-        await openItem(freshItem);
-      }
-    }
   } catch (error) {
     console.error("Tree load failed:", error);
-    refreshStatus.textContent = `刷新失败：${error.message}`;
     showError(error.message);
-  }
-}
-
-async function syncGitUpdates() {
-  const response = await fetch("/api/git/sync", {
-    method: "POST",
-    headers: { Accept: "application/json" },
-  });
-
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    throw new Error(data.error || "Git 同步失败");
-  }
-
-  return data;
-}
-
-async function refreshDocs() {
-  cancelRefreshStatusClear();
-  refreshButton.disabled = true;
-  refreshStatus.textContent = "检查更新中...";
-
-  try {
-    const syncResult = await syncGitUpdates();
-
-    if (syncResult.enabled && (syncResult.updated || syncResult.cloned)) {
-      refreshStatus.textContent = "已拉取更新，刷新目录中...";
-    } else {
-      refreshStatus.textContent = "刷新目录中...";
-    }
-
-    await loadTree({ reloadPreview: true });
-    refreshStatus.textContent = summarizeSyncResult(syncResult);
-    scheduleRefreshStatusClear(2000);
-  } catch (error) {
-    console.error("Refresh failed:", error);
-    refreshStatus.textContent = `刷新失败：${error.message}`;
-  } finally {
-    refreshButton.disabled = false;
-  }
-}
-
-let refreshStatusClearTimer = null;
-function scheduleRefreshStatusClear(delay) {
-  cancelRefreshStatusClear();
-  refreshStatusClearTimer = window.setTimeout(() => {
-    refreshStatus.textContent = "";
-    refreshStatusClearTimer = null;
-  }, delay);
-}
-function cancelRefreshStatusClear() {
-  if (refreshStatusClearTimer !== null) {
-    clearTimeout(refreshStatusClearTimer);
-    refreshStatusClearTimer = null;
-  }
-}
-
-function summarizeSyncResult(result) {
-  if (!result || !result.enabled) {
-    return "";
-  }
-  const repos = Array.isArray(result.repos) ? result.repos : [];
-  if (repos.length === 0) {
-    return "";
-  }
-  const okRepos = repos.filter((repo) => repo && repo.ok);
-  const failedRepos = repos.filter((repo) => repo && !repo.ok);
-  const parts = [];
-  okRepos.forEach((repo) => {
-    if (repo.cloned) {
-      parts.push(`${repo.name} 已克隆到 ${repo.head || ""}`.trim());
-    } else if (repo.updated) {
-      parts.push(`${repo.name} 已更新到 ${repo.head || ""}`.trim());
-    } else {
-      parts.push(`${repo.name} 无更新（${repo.head || ""}）`.trim());
-    }
-  });
-  failedRepos.forEach((repo) => {
-    parts.push(`${repo.name} 同步失败：${repo.error || "未知错误"}`);
-  });
-  return parts.join("；");
-}
-
-async function restartService() {
-  if (!window.confirm("确定要重启服务吗？")) {
-    return;
-  }
-
-  cancelRefreshStatusClear();
-  restartButton.disabled = true;
-  refreshStatus.textContent = "正在发起服务重启...";
-
-  try {
-    const response = await fetch("/api/system/restart", {
-      method: "POST",
-      headers: { Accept: "application/json" },
-    });
-    const data = await response.json().catch(() => ({}));
-
-    if (!response.ok) {
-      throw new Error(data.error || "服务重启失败");
-    }
-
-    refreshStatus.textContent = "服务正在重启，请稍后...";
-    window.setTimeout(() => {
-      window.location.reload();
-    }, 5000);
-  } catch (error) {
-    console.error("Restart failed:", error);
-    refreshStatus.textContent = `重启失败：${error.message}`;
-    restartButton.disabled = false;
   }
 }
 
@@ -2013,7 +1822,7 @@ function renderCommentItem(comment, located) {
 }
 
 function getCommentArticle() {
-  return previewElement.querySelector("article.markdown-body:not(.changelog-body)");
+  return previewElement.querySelector("article.markdown-body");
 }
 
 function clearCommentHighlights(root = getCommentArticle()) {
@@ -2949,11 +2758,22 @@ window.addEventListener("resize", () => {
   closeCommentPopover();
 });
 
-refreshButton.addEventListener("click", refreshDocs);
-changelogButton.addEventListener("click", () => openChangelog());
-restartButton.addEventListener("click", restartService);
 collapseSidebarButton.addEventListener("click", () => setSidebarCollapsed(true));
 restoreSidebarButton.addEventListener("click", () => setSidebarCollapsed(false));
+readmeLink.addEventListener("click", (event) => {
+  if (!shouldOpenInPreview(event)) {
+    return;
+  }
+
+  event.preventDefault();
+  const readme = findNodeById(currentTree, "docs:README.md");
+  if (readme) {
+    openItem(readme);
+    return;
+  }
+
+  showEmptyState("README.md 不存在", "请确认 docs 仓库根目录下有 README.md。");
+});
 window.addEventListener("popstate", () => {
   openItemFromUrl({ replaceMissing: true });
 });
