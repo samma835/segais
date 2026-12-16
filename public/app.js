@@ -5,6 +5,7 @@ const previewElement = document.querySelector("#preview");
 const collapseSidebarButton = document.querySelector("#collapseSidebar");
 const restoreSidebarButton = document.querySelector("#restoreSidebar");
 const reloadButton = document.querySelector("#reloadPage");
+const themeToggle = document.querySelector("#themeToggle");
 const shell = document.querySelector(".shell");
 const resizer = document.querySelector("#resizer");
 
@@ -2761,6 +2762,31 @@ window.addEventListener("resize", () => {
 collapseSidebarButton.addEventListener("click", () => setSidebarCollapsed(true));
 restoreSidebarButton.addEventListener("click", () => setSidebarCollapsed(false));
 reloadButton.addEventListener("click", () => window.location.reload());
+
+function applyTheme(theme) {
+  const isDark = theme === "dark";
+  document.documentElement.dataset.theme = theme;
+  themeToggle.setAttribute("aria-pressed", String(isDark));
+  themeToggle.setAttribute("aria-label", isDark ? "开灯" : "关灯");
+  themeToggle.title = isDark ? "开灯" : "关灯";
+}
+
+applyTheme(document.documentElement.dataset.theme === "dark" ? "dark" : "light");
+
+themeToggle.addEventListener("click", () => {
+  const nextTheme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  applyTheme(nextTheme);
+
+  try {
+    localStorage.setItem("docsBaseTheme", nextTheme);
+  } catch (error) {
+    console.warn("Theme preference could not be saved:", error);
+  }
+
+  // 拉一下灯绳：先拉长，再弹回
+  themeToggle.classList.add("is-pulled");
+  window.setTimeout(() => themeToggle.classList.remove("is-pulled"), 160);
+});
 window.addEventListener("popstate", () => {
   openItemFromUrl({ replaceMissing: true });
 });

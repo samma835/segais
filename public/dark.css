@@ -1,0 +1,586 @@
+/*
+ * 暗色模式（关灯）。
+ * 页面结构色用下面的变量覆盖 styles.css 里的浅色值；
+ * 文档类内容（Excel、Word、PDF、HTML 内嵌页、Mermaid、PlantUML）整体反色再还原色相，
+ * 图片保持原样。
+ */
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0d1117;
+  --bg-sidebar: #010409;
+  --surface: #161b22;
+  --surface-hover: #21262d;
+  --border: #30363d;
+  --border-muted: #21262d;
+  --text: #e6edf3;
+  --text-muted: #8b949e;
+  --text-faint: #7d8590;
+  --accent: #58a6ff;
+  --accent-strong: #1f6feb;
+  --accent-strong-hover: #388bfd;
+  --focus-ring: rgba(88, 166, 255, 0.3);
+  --shadow: rgba(1, 4, 9, 0.6);
+  --danger: #f85149;
+  --danger-text: #ffa198;
+  --danger-bg: rgba(248, 81, 73, 0.12);
+  --danger-border: rgba(248, 81, 73, 0.4);
+  --success: #238636;
+  --highlight-bg: rgba(210, 153, 34, 0.3);
+  --highlight-bg-hover: rgba(210, 153, 34, 0.45);
+  --highlight-line: rgba(210, 153, 34, 0.7);
+  --highlight-line-hover: rgba(210, 153, 34, 0.5);
+  background: var(--bg);
+  color: var(--text);
+}
+
+/* 侧边栏 */
+:root[data-theme="dark"] .sidebar {
+  border-right-color: var(--border);
+  background: var(--bg-sidebar);
+}
+
+:root[data-theme="dark"] .sidebar-header {
+  border-bottom-color: var(--border);
+}
+
+:root[data-theme="dark"] .sidebar-title-button:hover {
+  color: var(--accent);
+}
+
+:root[data-theme="dark"] .sidebar-tagline {
+  color: var(--text-faint);
+}
+
+:root[data-theme="dark"] .sidebar-collapse-button {
+  color: var(--text-muted);
+}
+
+:root[data-theme="dark"] .sidebar-collapse-button:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+:root[data-theme="dark"] .sidebar-footer {
+  border-top-color: var(--border);
+}
+
+:root[data-theme="dark"] .tree-summary {
+  color: var(--text);
+}
+
+:root[data-theme="dark"] .tree-summary:hover {
+  background: var(--surface-hover);
+}
+
+:root[data-theme="dark"] .tree-summary-link.is-active {
+  color: var(--accent);
+}
+
+:root[data-theme="dark"] .tree-group {
+  border-left-color: var(--border);
+}
+
+:root[data-theme="dark"] .tree-item {
+  color: var(--text-muted);
+}
+
+:root[data-theme="dark"] .tree-item:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+:root[data-theme="dark"] .tree-item.is-active {
+  background: var(--accent-strong);
+  color: #ffffff;
+}
+
+:root[data-theme="dark"] .tree-empty {
+  color: var(--text-faint);
+}
+
+:root[data-theme="dark"] .resizer {
+  background: var(--border-muted);
+}
+
+:root[data-theme="dark"] .resizer:hover,
+:root[data-theme="dark"] .is-resizing .resizer {
+  background: var(--accent-strong);
+}
+
+:root[data-theme="dark"] .sidebar-restore {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 8px 20px var(--shadow);
+}
+
+:root[data-theme="dark"] .sidebar-restore:hover {
+  background: var(--surface-hover);
+}
+
+/* 预览区 */
+:root[data-theme="dark"] .preview {
+  background: var(--bg);
+}
+
+:root[data-theme="dark"] .html-preview {
+  background: var(--bg);
+  filter: invert(1) hue-rotate(180deg);
+}
+
+:root[data-theme="dark"] .empty-state {
+  color: var(--text-muted);
+}
+
+:root[data-theme="dark"] .empty-state h2 {
+  color: var(--text);
+}
+
+/* Markdown 正文 */
+:root[data-theme="dark"] .markdown-body a {
+  color: var(--accent);
+}
+
+:root[data-theme="dark"] .markdown-body a:visited {
+  color: #bc8cff;
+}
+
+:root[data-theme="dark"] .markdown-body h1,
+:root[data-theme="dark"] .markdown-body h2 {
+  border-bottom-color: var(--border);
+}
+
+:root[data-theme="dark"] .markdown-download-link {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+
+:root[data-theme="dark"] .markdown-download-link:hover {
+  background: var(--surface-hover);
+}
+
+:root[data-theme="dark"] .markdown-body th,
+:root[data-theme="dark"] .markdown-body td {
+  border-color: var(--border);
+}
+
+:root[data-theme="dark"] .markdown-body th {
+  background: var(--surface);
+}
+
+:root[data-theme="dark"] .column-resize-handle:hover::after,
+:root[data-theme="dark"] .is-column-resizing .column-resize-handle::after {
+  background: var(--accent);
+}
+
+:root[data-theme="dark"] .markdown-body pre {
+  background: var(--surface);
+}
+
+:root[data-theme="dark"] .markdown-body code:not(pre code) {
+  background: rgba(110, 118, 129, 0.4);
+}
+
+:root[data-theme="dark"] .markdown-body blockquote {
+  border-left-color: var(--border);
+  color: var(--text-muted);
+}
+
+:root[data-theme="dark"] .markdown-body img.previewable-image:focus {
+  outline-color: var(--focus-ring);
+}
+
+/* Mermaid 与 PlantUML */
+:root[data-theme="dark"] .mermaid {
+  border-color: var(--border);
+  background: var(--bg);
+}
+
+:root[data-theme="dark"] .mermaid svg {
+  filter: invert(1) hue-rotate(180deg);
+}
+
+:root[data-theme="dark"] .mermaid-error {
+  border-color: var(--danger-border);
+  background: var(--danger-bg);
+  color: var(--danger-text);
+}
+
+:root[data-theme="dark"] .plantuml-img {
+  filter: invert(1) hue-rotate(180deg);
+}
+
+:root[data-theme="dark"] .puml-preview .plantuml-img {
+  border-color: var(--border);
+  background: #ffffff;
+}
+
+:root[data-theme="dark"] .puml-source summary {
+  color: var(--text-muted);
+}
+
+:root[data-theme="dark"] .plantuml-fallback {
+  border-color: var(--danger-border);
+  background: var(--danger-bg);
+  color: var(--danger-text);
+}
+
+:root[data-theme="dark"] .plantuml-fallback pre {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* 图片查看器 */
+:root[data-theme="dark"] .image-viewer {
+  background: rgba(1, 4, 9, 0.92);
+}
+
+/* 评论 */
+:root[data-theme="dark"] .comment-trigger {
+  border-color: var(--accent-strong);
+  background: var(--accent-strong);
+  box-shadow: 0 6px 18px rgba(31, 111, 235, 0.4);
+}
+
+:root[data-theme="dark"] .comment-trigger:hover {
+  background: var(--accent-strong-hover);
+}
+
+:root[data-theme="dark"] .comment-input-overlay {
+  background: rgba(1, 4, 9, 0.6);
+}
+
+:root[data-theme="dark"] .comment-input {
+  border-color: var(--border);
+  background: var(--surface);
+  box-shadow: 0 18px 44px var(--shadow);
+}
+
+:root[data-theme="dark"] .comment-input-quote {
+  border-left-color: var(--border);
+  background: var(--bg);
+  color: var(--text-muted);
+}
+
+:root[data-theme="dark"] .comment-input-text {
+  border-color: var(--border);
+  background: var(--bg);
+  color: var(--text);
+}
+
+:root[data-theme="dark"] .comment-input-text:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+:root[data-theme="dark"] .comment-input-cancel {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+
+:root[data-theme="dark"] .comment-input-cancel:hover {
+  background: var(--surface-hover);
+}
+
+:root[data-theme="dark"] .comment-input-submit {
+  border-color: var(--accent-strong);
+  background: var(--accent-strong);
+}
+
+:root[data-theme="dark"] .comment-input-submit:hover {
+  background: var(--accent-strong-hover);
+}
+
+:root[data-theme="dark"] .comment-input-hint {
+  color: var(--text-faint);
+}
+
+:root[data-theme="dark"] .comment-highlight {
+  background: var(--highlight-bg);
+  box-shadow: inset 0 -2px 0 var(--highlight-line);
+}
+
+:root[data-theme="dark"] .comment-highlight:hover,
+:root[data-theme="dark"] .comment-highlight:focus {
+  background: var(--highlight-bg-hover);
+  outline-color: var(--highlight-line-hover);
+}
+
+:root[data-theme="dark"] .comment-highlight.is-active {
+  background: rgba(56, 139, 253, 0.25);
+  box-shadow: inset 0 -2px 0 rgba(88, 166, 255, 0.7);
+}
+
+:root[data-theme="dark"] .comment-navigator {
+  border-color: var(--border);
+  background: rgba(22, 27, 34, 0.96);
+  box-shadow: 0 12px 28px var(--shadow);
+  color: var(--text);
+}
+
+:root[data-theme="dark"] .comment-navigator-summary {
+  color: var(--text-muted);
+}
+
+:root[data-theme="dark"] .comment-navigator button {
+  border-color: var(--accent-strong);
+  background: var(--accent-strong);
+}
+
+:root[data-theme="dark"] .comment-navigator button:hover {
+  background: var(--accent-strong-hover);
+}
+
+:root[data-theme="dark"] .comment-navigator button:disabled {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text-faint);
+}
+
+:root[data-theme="dark"] .comment-popover {
+  border-color: var(--border);
+  background: var(--surface);
+  box-shadow: 0 16px 36px var(--shadow);
+}
+
+:root[data-theme="dark"] .comment-popover-header {
+  color: var(--text);
+}
+
+:root[data-theme="dark"] .comment-popover-header button {
+  color: var(--accent);
+}
+
+:root[data-theme="dark"] .comment-popover-header .comment-popover-delete {
+  color: var(--danger);
+}
+
+:root[data-theme="dark"] .comment-popover-content {
+  color: var(--text);
+}
+
+:root[data-theme="dark"] .comment-popover-meta {
+  color: var(--text-faint);
+}
+
+:root[data-theme="dark"] .comments-panel {
+  border-top-color: var(--border);
+}
+
+:root[data-theme="dark"] .comments-header h2 {
+  color: var(--text);
+}
+
+:root[data-theme="dark"] .comments-empty {
+  color: var(--text-muted);
+}
+
+:root[data-theme="dark"] .comment-item {
+  border-color: var(--border);
+  background: var(--bg);
+}
+
+:root[data-theme="dark"] .comment-item:not(.is-unlocated):hover,
+:root[data-theme="dark"] .comment-item.is-active {
+  border-color: rgba(88, 166, 255, 0.5);
+  box-shadow: 0 0 0 3px rgba(56, 139, 253, 0.15);
+}
+
+:root[data-theme="dark"] .comment-item.is-unlocated {
+  background: var(--surface);
+}
+
+:root[data-theme="dark"] .comment-quote {
+  border-left-color: var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+}
+
+:root[data-theme="dark"] .comment-content {
+  color: var(--text);
+}
+
+:root[data-theme="dark"] .comment-meta {
+  color: var(--text-muted);
+}
+
+:root[data-theme="dark"] .comment-author {
+  color: var(--text);
+}
+
+:root[data-theme="dark"] .comment-edited {
+  color: var(--text-faint);
+}
+
+:root[data-theme="dark"] .comment-unlocated {
+  color: var(--danger);
+}
+
+:root[data-theme="dark"] .comment-actions button,
+:root[data-theme="dark"] .comment-edit-actions button {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+
+:root[data-theme="dark"] .comment-actions button:hover,
+:root[data-theme="dark"] .comment-edit-actions button:hover {
+  background: var(--surface-hover);
+}
+
+:root[data-theme="dark"] .comment-edit-text {
+  border-color: var(--border);
+  background: var(--bg);
+  color: var(--text);
+}
+
+:root[data-theme="dark"] .comment-edit-text:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+:root[data-theme="dark"] .comment-toast {
+  background: var(--success);
+  box-shadow: 0 10px 28px var(--shadow);
+}
+
+:root[data-theme="dark"] .comment-toast-error {
+  background: var(--danger);
+}
+
+/* Excel：保留单元格自身的填充色和字体色，整体反色；反色前文字用深色，反色后才是亮色 */
+:root[data-theme="dark"] .xlsx-download-link,
+:root[data-theme="dark"] .file-download-link {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+
+:root[data-theme="dark"] .xlsx-download-link:hover,
+:root[data-theme="dark"] .file-download-link:hover {
+  background: var(--surface-hover);
+}
+
+:root[data-theme="dark"] .xlsx-workbook {
+  color: #1f2328;
+  filter: invert(1) hue-rotate(180deg);
+}
+
+/* 纯文本与 C 源码 */
+:root[data-theme="dark"] .text-preview,
+:root[data-theme="dark"] .code-preview {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+
+:root[data-theme="dark"] .code-preview .token.comment,
+:root[data-theme="dark"] .code-preview .token.prolog,
+:root[data-theme="dark"] .code-preview .token.doctype,
+:root[data-theme="dark"] .code-preview .token.cdata {
+  color: var(--text-muted);
+}
+
+:root[data-theme="dark"] .code-preview .token.punctuation {
+  color: #c9d1d9;
+}
+
+:root[data-theme="dark"] .code-preview .token.property,
+:root[data-theme="dark"] .code-preview .token.tag,
+:root[data-theme="dark"] .code-preview .token.constant,
+:root[data-theme="dark"] .code-preview .token.symbol,
+:root[data-theme="dark"] .code-preview .token.deleted {
+  color: #ffa198;
+}
+
+:root[data-theme="dark"] .code-preview .token.boolean,
+:root[data-theme="dark"] .code-preview .token.number {
+  color: #79c0ff;
+}
+
+:root[data-theme="dark"] .code-preview .token.selector,
+:root[data-theme="dark"] .code-preview .token.attr-name,
+:root[data-theme="dark"] .code-preview .token.string,
+:root[data-theme="dark"] .code-preview .token.char,
+:root[data-theme="dark"] .code-preview .token.builtin,
+:root[data-theme="dark"] .code-preview .token.inserted {
+  color: #a5d6ff;
+}
+
+:root[data-theme="dark"] .code-preview .token.operator,
+:root[data-theme="dark"] .code-preview .token.entity,
+:root[data-theme="dark"] .code-preview .token.url,
+:root[data-theme="dark"] .code-preview .token.variable {
+  color: #ffa657;
+}
+
+:root[data-theme="dark"] .code-preview .token.atrule,
+:root[data-theme="dark"] .code-preview .token.attr-value,
+:root[data-theme="dark"] .code-preview .token.function,
+:root[data-theme="dark"] .code-preview .token.class-name {
+  color: #d2a8ff;
+}
+
+:root[data-theme="dark"] .code-preview .token.keyword {
+  color: #ff7b72;
+}
+
+:root[data-theme="dark"] .code-preview .token.regex,
+:root[data-theme="dark"] .code-preview .token.important {
+  color: #7ee787;
+}
+
+/* PDF、图片、Word */
+:root[data-theme="dark"] .pdf-preview {
+  background: var(--bg);
+  filter: invert(1) hue-rotate(180deg);
+}
+
+:root[data-theme="dark"] .image-preview {
+  background: var(--bg);
+}
+
+:root[data-theme="dark"] .image-preview.previewable-image:focus {
+  outline-color: var(--focus-ring);
+}
+
+:root[data-theme="dark"] .docx-preview .docx-wrapper {
+  background: var(--bg-sidebar);
+}
+
+:root[data-theme="dark"] .docx-preview .docx-wrapper > section.docx {
+  box-shadow: none;
+  filter: invert(1) hue-rotate(180deg);
+}
+
+:root[data-theme="dark"] .docx-preview .docx-wrapper > section.docx img {
+  filter: invert(1) hue-rotate(180deg);
+}
+
+/* 目录列表 */
+:root[data-theme="dark"] .directory-view h2 {
+  color: var(--text);
+}
+
+:root[data-theme="dark"] .directory-empty {
+  color: var(--text-faint);
+}
+
+:root[data-theme="dark"] .directory-entry {
+  color: var(--text);
+}
+
+:root[data-theme="dark"] .directory-entry:hover {
+  background: var(--surface-hover);
+}
+
+/* 灯绳 */
+:root[data-theme="dark"] .lamp-cord {
+  color: #7d8590;
+}
+
+:root[data-theme="dark"] .lamp-cord:focus-visible {
+  outline-color: var(--accent);
+}
