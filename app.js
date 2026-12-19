@@ -274,6 +274,21 @@ function ensureInside(baseDir, relativePath) {
   return resolved;
 }
 
+function isDeniedRoot(user, rootName) {
+  return Boolean(rootName) && user.denyRoots.includes(rootName);
+}
+
+// filePath 必须是 ensureInside 解析后的绝对路径，这样 a/../b.md 这类写法也按最终位置判断
+function assertDocAccess(req, filePath) {
+  const rootName = path.relative(docsRoot, filePath).split(path.sep)[0];
+
+  if (isDeniedRoot(req.user, rootName)) {
+    const error = new Error("无权查看该目录下的文档");
+    error.status = 403;
+    throw error;
+  }
+}
+
 function toPosixPath(filePath) {
   return filePath.split(path.sep).join("/");
 }
@@ -1271,7 +1286,32 @@ function readAuthConfig() {
     throw error;
   }
 
+  config.users.forEach((user) => readDenyRoots(user));
+
   return config;
+}
+
+// denyRoots 是 docs 下顶层目录名的数组；写错格式时直接报配置错误，避免黑名单悄悄失效
+function readDenyRoots(user) {
+  const raw = user.denyRoots;
+
+  if (raw === undefined) {
+    return [];
+  }
+
+  const isValid =
+    Array.isArray(raw) &&
+    raw.every((item) => typeof item === "string" && item !== "" && !/[/\\]/.test(item));
+
+  if (!isValid) {
+    const error = new Error(
+      `denyRoots for user "${user.username}" must be an array of top-level directory names.`
+    );
+    error.status = 503;
+    throw error;
+  }
+
+  return raw;
 }
 
 function safeEqual(left, right) {
@@ -1395,7 +1435,8 @@ function requireAuth(req, res, next) {
     return;
   }
 
-  req.user = { username: session.username };
+  const user = config.users.find((item) => item.username === session.username);
+  req.user = { username: session.username, denyRoots: user ? readDenyRoots(user) : [] };
   next();
 }
 
@@ -1527,6 +1568,12 @@ app.post(
 
 app.use(requireAuth);
 
+// 原始文件（HTML、图片、PDF、Excel、Word）都从这里取，必须在 express.static 之前拦掉
+app.use("/preview/docs", (req, res, next) => {
+  assertDocAccess(req, ensureInside(docsRoot, path.posix.normalize(decodeUrlPathname(req.path))));
+  next();
+});
+
 app.use(
   "/preview/docs",
   express.static(docsRoot, {
@@ -1557,13 +1604,16 @@ app.get(
   "/api/tree",
   asyncHandler(async (req, res) => {
     const docsTree = await scanDirectory(docsRoot, "docs");
+    const roots = docsTree.children.filter((child) => !isDeniedRoot(req.user, child.path));
 
+    // 目录树现在因用户而异，不允许中间代理缓存后串给其他用户
+    res.set("Cache-Control", "private");
     res.json({
-      roots: docsTree.children,
+      roots,
       refreshedAt: new Date().toISOString(),
     });
     logInfo("tree_loaded", {
-      docsChildren: docsTree.children.length,
+      docsChildren: roots.length,
     });
   })
 );
@@ -1592,6 +1642,7 @@ app.get(
     }
 
     const filePath = ensureInside(docsRoot, relativePath);
+    assertDocAccess(req, filePath);
     let stat;
 
     try {
@@ -1634,6 +1685,7 @@ app.get(
     }
 
     const filePath = ensureInside(docsRoot, relativePath);
+    assertDocAccess(req, filePath);
     let stat;
 
     try {
@@ -1677,6 +1729,7 @@ app.get(
     }
 
     const filePath = ensureInside(docsRoot, relativePath);
+    assertDocAccess(req, filePath);
     let stat;
 
     try {
@@ -1714,6 +1767,7 @@ app.post(
     }
 
     const filePath = ensureInside(docsRoot, relativePath);
+    assertDocAccess(req, filePath);
     let stat;
 
     try {
@@ -1768,6 +1822,7 @@ app.get(
   "/api/comments",
   asyncHandler(async (req, res) => {
     const documentPath = normalizeCommentDocPath(req.query.path);
+    assertDocAccess(req, ensureInside(docsRoot, documentPath));
     const rows = commentsStmt.listByPath.all(documentPath);
     logInfo("comments_listed", { documentPath, count: rows.length });
     res.json({
@@ -1782,6 +1837,7 @@ app.post(
   asyncHandler(async (req, res) => {
     const body = req.body || {};
     const documentPath = normalizeCommentDocPath(body.documentPath);
+    assertDocAccess(req, ensureInside(docsRoot, documentPath));
     const selectedText = readStringBodyField(body, "selectedText", maxSelectedTextLength);
     const content = readStringBodyField(body, "content", maxCommentContentLength);
     const anchorPrefix = readStringBodyField(body, "anchorPrefix", maxCommentAnchorLength, { allowEmpty: true });
@@ -1829,6 +1885,7 @@ app.patch(
       res.status(404).json({ error: "Comment not found." });
       return;
     }
+    assertDocAccess(req, ensureInside(docsRoot, existing.documentPath));
     if (existing.author !== req.user.username) {
       res.status(403).json({ error: "You can only edit your own comments." });
       return;
@@ -1851,6 +1908,7 @@ app.delete(
       res.status(404).json({ error: "Comment not found." });
       return;
     }
+    assertDocAccess(req, ensureInside(docsRoot, existing.documentPath));
     if (existing.author !== req.user.username) {
       res.status(403).json({ error: "You can only delete your own comments." });
       return;
